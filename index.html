@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v50">
+<meta name="version" content="te_v51">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -2265,7 +2265,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v50</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v51</div>
         </div>
       </div>
     </div>
@@ -4593,12 +4593,16 @@ function lookupWord(word, el) {
   } else {
     var basicTrans = lookupBasicWord(word);
     if (basicTrans) {
+      // 本地词典命中：立即显示中文，不做联网等待
       html += '<div class="wl-tip-trans">' + esc(basicTrans) + '</div>';
+      html += '<div class="wl-tip-actions"><button class="wl-tip-btn" onclick="speakSingleWord(\'' + word.replace(/'/g, "\\'") + '\')">朗读</button></div>';
+      html += '<div class="wl-tip-online" id="wl-online-area"></div>';
     } else {
-      html += '<div class="wl-tip-notfound">正在联网查询...</div>';
+      // 未收录：不自动联网，提供手动按钮，避免"卡住"
+      html += '<div class="wl-tip-notfound">未收录该词</div>';
+      html += '<div class="wl-tip-actions"><button class="wl-tip-btn" onclick="speakSingleWord(\'' + word.replace(/'/g, "\\'") + '\')">朗读</button><button class="wl-tip-online-btn" onclick="lookupOnline(\'' + word.replace(/'/g, "\\'") + '\')">在线查询</button></div>';
+      html += '<div class="wl-tip-online" id="wl-online-area"></div>';
     }
-    html += '<div class="wl-tip-actions"><button class="wl-tip-btn" onclick="speakSingleWord(\'' + word.replace(/'/g, "\\'") + '\')">朗读</button></div>';
-    html += '<div class="wl-tip-online" id="wl-online-area"></div>';
   }
 
   tip.innerHTML = html;
@@ -4617,11 +4621,6 @@ function lookupWord(word, el) {
   tip.style.left = left + 'px';
   tip.style.top = top + 'px';
   tip.style.display = 'block';
-
-  // Auto-trigger online lookup if word not found locally
-  if (!found && !lookupBasicWord(word)) {
-    setTimeout(function() { lookupOnline(word); }, 300);
-  }
 }
 
 function speakSingleWord(word) {
@@ -5766,16 +5765,26 @@ var BASIC_DICT = {
   'leave':'离开','left':'离开（过去式）','put':'放置','carry-on':'随身行李','delay':'延误','excited':'兴奋的'
 };
 
+// V51: 本地中文词典补充表 —— 覆盖句子/对话/课文里出现的全部词汇（约 900 个），
+// 让点词查询走本地、瞬间显示中文，不再依赖联网。键统一小写；加载时合并进 BASIC_DICT。
+var EN_CN_EXTRA = {
+  "abroad":"国外","accept":"接受","account":"账户","across":"穿过","active":"活跃的","actually":"实际上","adapters":"转换插头（复数）","add":"添加","adjusted":"调整了","adjustment":"调整","adults":"成年人（复数）","agent":"代理人","aggressive":"激进的","ago":"以前","ah":"啊","air":"空气","air-conditioned":"有空调的","airlines":"航空公司（复数）","aisle":"过道","alert":"警觉的","alive":"活着的","allergies":"过敏（复数）","allow":"允许","allowed":"允许了","almost":"几乎","alone":"独自","along":"沿着","alternatives":"替代方案（复数）","altogether":"完全","announcement":"通知","another":"另一个","antibiotics":"抗生素（复数）","anything":"任何东西","anytime":"任何时候","anywhere":"任何地方","apologized":"道过歉","applying":"申请/涂抹","appointments":"预约（复数）","appreciated":"感激","april":"四月","area":"区域","areas":"区域（复数）","around":"周围","arranged":"安排了","arrived":"到达了","arrives":"到达（三单）","art":"艺术","artwork":"艺术品","assistant":"助手","ate":"吃了（eat 过去式）","atmosphere":"氛围","attention":"注意","attitude":"态度","attractions":"景点（复数）","audio":"音频","awesome":"很棒的","b":"字母B（说话人标签）","balm":"润唇膏","bar":"酒吧","barista":"咖啡师","basic":"基本的","basketball":"篮球","be":"是（原形）","became":"变成（过去式）","become":"变成","becomes":"变成（三单）","been":"是（be 的过去分词）","beer":"啤酒","behavior":"行为","behind":"在…后面","beijing":"北京（地名）","being":"是（be 的现在分词）","bench":"长椅","best":"最好的","bigger":"更大的","bin":"箱子/垃圾桶","birth":"出生","birthday":"生日","bit":"一点","blocks":"街区（复数）","blood":"血液","blooming":"盛开的","board":"登机/木板","body":"身体","boiled":"煮的","born":"出生","both":"两者都","bought":"买了（buy 过去式）","box":"盒子","brand":"品牌","breakfast":"早餐","breath":"呼吸","bright":"明亮的","bring":"带来","brings":"带来（三单）","broke":"坏了（break 过去式）","brought":"带来了（bring 过去式）","building":"建筑物","built-in":"内置的","buying":"购买","cafe":"咖啡馆","cafes":"咖啡馆（复数）","called":"叫做/打过电话","calls":"打电话（三单）","calm":"平静的","came":"来了（come 过去式）","can't":"不能","cannot":"不能","cappuccino":"卡布奇诺","capturing":"捕捉","card":"卡片","cards":"卡片（复数）","care":"在乎/照顾","carefully":"小心地","carries":"携带（三单）","cars":"汽车（复数）","cart":"推车","casual":"休闲的","caught":"抓住（catch 过去式）","causes":"导致（三单）","center":"中心","central":"中心的","cents":"美分（复数）","cereal":"麦片","certain":"确定的","certainly":"当然","chance":"机会","changing":"改变","charge":"收费/充电","charged":"收费了","chargers":"充电器（复数）","charges":"收费（三单）","cheaper":"更便宜的","checkout":"结账","cheered":"欢呼了","cheese":"奶酪","chef's":"主厨的","chicken":"鸡肉","children":"孩子们","china":"中国（地名）","chips":"薯片（复数）","chocolate":"巧克力","chocolates":"巧克力（复数）","choice":"选择","choose":"选择","choosing":"选择","chose":"选择了（过去式）","claim":"声称","classes":"课程（复数）","clear":"清楚的","clerk":"店员","climbed":"爬了","closer":"更近的","closet":"壁橱","clothing":"衣物","clouds":"云（复数）","coast":"海岸","cocktail":"鸡尾酒","cocktails":"鸡尾酒（复数）","code":"代码/验证码","colder":"更冷的","colorful":"色彩缤纷的","colors":"颜色（复数）","common":"常见的","communicating":"交流","compact":"紧凑的","compared":"相比","complimentary":"免费的","complimented":"称赞了","concerts":"音乐会（复数）","condition":"状况","confirmed":"确认了","confusing":"令人困惑的","connecting":"连接","considered":"考虑过","contactless":"非接触式的","contacts":"联系人（复数）","continue":"继续","convenience":"便利","conveyor":"传送带","cooked":"煮熟的","cookies":"饼干（复数）","copy":"副本","cost":"花费","costs":"费用（复数）","costumes":"服装（复数）","couldn't":"不能（过去式）","countries":"国家（复数）","country":"国家","course":"课程/当然","craft":"手艺","crafts":"手工艺品（复数）","credit":"信用","croissant":"可颂","croissants":"可颂（复数）","cross":"穿过","crossing":"十字路口","crowded":"拥挤的","crowds":"人群（复数）","cultural":"文化的","cultures":"文化（复数）","cup":"杯子","cups":"杯子（复数）","customers":"顾客（复数）","cute":"可爱的","daily":"每日的","dairy":"乳制品","danced":"跳了舞","dark":"黑暗的","data":"数据","date":"日期","dead":"死的","deal":"交易","debit":"借记","decide":"决定","decided":"决定了","deciding":"决定","declaration":"申报单","declared":"申报了","deep":"深的","default":"默认","definitely":"肯定地","degrees":"度（复数）","dentist":"牙医","departing":"出发","departs":"出发（三单）","depends":"取决于（三单）","deserves":"值得（三单）","desk":"书桌/前台","detail":"细节","didn't":"没有（过去式）","diet":"饮食","differences":"差异（复数）","dinner":"晚餐","dishes":"菜肴（复数）","disposable":"一次性的","diversity":"多样性","document":"文件","does":"做（三单）","doesn't":"不（三单）","dollar":"美元","dollars":"美元（复数）","don't":"不","double":"双倍的","dr":"博士（Dr.）","drinking":"喝","driver's":"司机的","drives":"驾驶（三单）","driving":"驾驶","dropped":"掉了","drugstore":"药店","dry":"干的","dubai":"迪拜（地名）","due":"到期的","during":"在…期间","each":"每个","early":"早的","easier":"更容易的","easily":"容易地","east":"东方","eaten":"吃了（eat 过去分词）","eating":"吃","eggs":"鸡蛋（复数）","eighteen":"十八","electronics":"电子产品","else":"其他","end":"结束","engineer":"工程师","english":"英语","enjoyable":"令人愉快的","enough":"足够的","enriching":"充实的","enter":"进入","entering":"进入","especially":"尤其","espresso":"浓缩咖啡","euros":"欧元（复数）","even":"甚至","everything":"一切","exactly":"确切地","excellent":"极好的","exchanged":"兑换了","exciting":"令人兴奋的","exhibition":"展览","expectations":"期望（复数）","expected":"预期了","expecting":"期待","experienced":"有经验的","experiences":"经历（复数）","eye-opening":"大开眼界的","eyes":"眼睛（复数）","farms":"农场（复数）","fasten":"系紧","faster":"更快的","feet":"脚（复数）","felt":"感觉（feel 过去式）","few":"很少的","fifteen":"十五","fifth":"第五","figure":"数字/弄明白","fill":"填满","finger":"手指","finished":"完成了","fits":"适合（三单）","five-dollar":"五美元的","floor":"地板/楼层","flowers":"花（复数）","flows":"流动（三单）","flu":"流感","flying":"飞行","followed":"跟随了","foreign":"外国的","forever":"永远","forgot":"忘了（过去式）","form":"表格","forty":"四十","forty-five":"四十五","freedom":"自由","fresh":"新鲜的","fried":"油炸的","friend's":"朋友的","front":"前面","fully":"完全地","fun":"有趣","gave":"给了（give 过去式）","gems":"宝石（复数）","generally":"一般地","gestures":"手势（复数）","getting":"得到","glad":"高兴的","glance":"一瞥","glass":"玻璃杯","goes":"去（三单）","golden":"金色的","gps":"全球定位（导航）","grab":"抓住","grabbed":"抓住了","grand":"宏伟的","grandhotel":"大酒店","greatly":"大大地","greeted":"问候了","greetings":"问候（复数）","grilled":"烤的","ground":"地面","grows":"生长（三单）","guidebooks":"旅行指南（复数）","guided":"有导游的","guides":"导游（复数）","gym":"健身房","habit":"习惯","half":"一半","hall":"大厅","handed":"递给了","hands":"手（复数）","happen":"发生","happening":"发生","hard":"困难的/努力地","having":"有","headed":"前往了","health":"健康","hear":"听见","helped":"帮助了","helpful":"有帮助的","helps":"帮助（三单）","here's":"这里是","hesitation":"犹豫","hidden":"隐藏的","high-speed":"高速的","higher":"更高的","hiked":"徒步了","history":"历史","hit":"打击","hobbies":"爱好（复数）","holder":"持有者/支架","homemade":"自制的","homework":"作业","honesty":"诚实","honeymoon":"蜜月","hostel":"青年旅舍","hour":"小时","hurts":"疼（三单）","hydrated":"补了水","hydrating":"补水","i'd":"我会/我愿","i'll":"我将","i'm":"我是","iced":"冰的","id":"身份证件","idea":"主意","immediately":"立刻","important":"重要的","include":"包括","included":"包括了","index":"索引","info":"信息","information":"信息","insert":"插入","inside":"里面","instead":"代替","interesting":"有趣的","interests":"兴趣（复数）","international":"国际的","internet":"互联网","introduced":"介绍了","it's":"它是","item":"物品","japan":"日本（地名）","japanese":"日语/日本的","join":"加入","journals":"日记（复数）","judge":"判断","juicy":"多汁的","keep":"保持","keeps":"保持（三单）","kept":"保持了（过去式）","kevin":"凯文（人名）","key":"钥匙/关键","keychains":"钥匙扣（复数）","keys":"钥匙（复数）","kilometers":"公里（复数）","kite":"风筝","knew":"知道（know 过去式）","knocking":"敲门","kyoto":"京都（地名）","lake":"湖","lamp":"灯","land":"土地","landscape":"风景","language":"语言","lanterns":"灯笼（复数）","laptop":"笔记本电脑","laptops":"笔记本电脑（复数）","large":"大的","late":"迟的","later":"稍后","latte":"拿铁","lead":"导致/带领","leads":"通向（三单）","least":"最少","leaving":"离开","led":"带领（过去式）","lemon":"柠檬","lent":"借出（lend 过去式）","less":"更少","let":"让","let's":"让我们","lights":"灯光（复数）","likes":"喜欢（三单）","limit":"限制","lip":"嘴唇","lips":"嘴唇（复数）","lisa":"丽莎（人名）","list":"列表","listening":"听","live":"居住/现场","located":"位于","locked":"锁着的","london":"伦敦（地名）","lose":"丢失","lot":"许多","lots":"许多","loud":"大声的","lounge":"休息室","loved":"喜欢（过去式）","lunch":"午餐","m":"米（单位）","machine":"机器","made":"做了（make 过去式）","magazine":"杂志","mail":"邮件","main":"主要的","maintenance":"维护","manchester":"曼彻斯特（地名）","maps":"地图（复数）","masks":"口罩（复数）","math":"数学","may":"可以/也许","meal":"一餐","meals":"餐（复数）","meaning":"意思","meaningful":"有意义的","meanings":"意思（复数）","means":"意味着（三单）","media":"媒体","medicated":"含药的","meeting":"会议","memories":"回忆（复数）","mention":"提到","met":"遇见（meet 过去式）","meters":"米（复数）","might":"也许","milliliters":"毫升（复数）","mind":"介意/头脑","mine":"我的","mistake":"错误","mistakes":"错误（复数）","misunderstandings":"误会（复数）","mom":"妈妈","monkey":"猴子","mountains":"山（复数）","move":"移动","moved":"搬了/感动了","mr":"先生（Mr.）","muffins":"玛芬（复数）","museums":"博物馆（复数）","myself":"我自己","national":"国家的","nearby":"附近的","nearest":"最近的","network":"网络","nice":"好的","night's":"夜晚的","noon":"中午","normal":"正常的","norms":"规范（复数）","noticed":"注意到了","notifications":"通知（复数）","notify":"通知","nut":"坚果","o'clock":"…点钟","ocean":"海洋","offered":"提供了","officer":"官员/警官","offline":"离线的","often":"经常","oh":"哦","okay":"好的","oldest":"最老的","once":"一次","online":"在线的","openly":"公开地","options":"选项（复数）","ordered":"点了（菜）/订购了","ordering":"点餐","osaka":"大阪（地名）","other":"其他的","others":"其他人","our":"我们的","ourselves":"我们自己","outdoor":"户外的","outlet":"折扣店/插座","outlets":"折扣店（复数）","outside":"外面","over-the-counter":"非处方的","overhead":"头顶上的","own":"自己的","p":"字母P（说话人标签）","paid":"付了（pay 过去式）","painkiller":"止痛药","painkillers":"止痛药（复数）","paintings":"画作（复数）","pair":"一双","panoramic":"全景的","parents":"父母","passengers":"乘客（复数）","past":"过去的","pastries":"糕点（复数）","pastry":"糕点","patients":"病人（复数）","peak":"高峰","per":"每","percent":"百分比","perfect":"完美的","perfectly":"完美地","performers":"表演者（复数）","person":"人","personal":"个人的","pharmacist":"药剂师","pharmacy":"药房","photographing":"拍照","photographs":"照片（复数）","photos":"照片（复数）","pick":"挑选","picked":"挑选了/接了","pickpockets":"扒手（复数）","picture":"图片","pictures":"图片（复数）","piece":"一块","pieces":"块（复数）","pill":"药丸","pin":"密码/别针","planning":"计划","plenty":"大量","plug":"插头","pm":"下午","pointed":"指向了","pointing":"指向","pool":"泳池","popular":"受欢迎的","postcards":"明信片（复数）","posts":"帖子（复数）","potatoes":"土豆（复数）","pounds":"英镑/磅（复数）","power":"电力/力量","preference":"偏好","preparation":"准备","prepared":"准备好了","prescribe":"开处方","prescribed":"开了处方","press":"按","pressure":"压力","pretend":"假装","pretty":"相当/漂亮的","problems":"问题（复数）","products":"产品（复数）","promised":"承诺了","provided":"提供了","public":"公共的","question":"问题","questions":"问题（复数）","quick":"快速的","quickly":"快速地","quiet":"安静的","quite":"相当","rack":"架子","rained":"下雨了","raining":"下雨","rains":"下雨（三单）","rate":"费率/比率","razors":"剃须刀（复数）","reach":"到达","reaction":"反应","realized":"意识到了","receptionist":"前台","recommended":"推荐了","recording":"录音","refreshed":"恢复了精神","regular":"规律的/常规的","regularly":"定期地","relax":"放松","reliable":"可靠的","religious":"宗教的","remember":"记得","reminded":"提醒了","reminder":"提醒","remove":"移除","rented":"租了","replaced":"更换了","replacement":"替换品","request":"请求","require":"需要","reserved":"预订了","resistant":"耐…的","resolved":"解决了","restaurant":"餐厅","restaurants":"餐厅（复数）","restroom":"洗手间","rich":"丰富的/富有的","ride":"乘坐","road":"道路","rooftop":"屋顶","row":"一排","rules":"规则（复数）","runs":"运行（三单）","safer":"更安全的","salad":"沙拉","sale":"出售","salmon":"三文鱼","sandwich":"三明治","sandwiches":"三明治（复数）","sat":"坐（sit 过去式）","satisfied":"满意的","save":"节省/拯救","saves":"节省（三单）","saw":"看见（see 过去式）","scams":"骗局（复数）","scenery":"风景","sea":"海","seafood":"海鲜","season":"季节","seat":"座位","seats":"座位（复数）","second":"第二/秒","section":"部分","seems":"似乎（三单）","seen":"看见（过去分词）","select":"选择","sell":"卖","sending":"发送","sent":"发送了（过去式）","seriously":"认真地","serve":"供应/服务","set":"设置/一套","seventy":"七十","several":"几个","shaking":"摇晃","shanghai":"上海（地名）","shared":"分享了","shelf":"架子","shirts":"衬衫（复数）","should":"应该","show":"展示/节目","showed":"展示了","showing":"展示","shows":"展示（三单）","side":"一边","sign":"标志/签名","sim":"手机卡（SIM）","simple":"简单的","since":"自从/因为","singing":"唱歌","single":"单个的","single-use":"一次性的","sites":"地点/网站（复数）","sixty":"六十","skin":"皮肤","sky":"天空","sleeping":"睡觉","sleeveless":"无袖的","slightly":"稍微","slowly":"缓慢地","smaller":"更小的","smelled":"闻起来（过去式）","smiled":"笑了","smith":"史密斯（人名）","snacks":"零食（复数）","social":"社交的","sofa":"沙发","soft":"柔软的","software":"软件","sold":"卖了（sell 过去式）","something":"某物","sometime":"某个时候","sometimes":"有时","soon":"很快","sore":"酸痛的","sounds":"听起来（三单）","soup":"汤","spa":"水疗","space":"空间","spacious":"宽敞的","speak":"说","special":"特别的","speed":"速度","spf":"防晒指数（SPF）","spot":"地点","spots":"景点（复数）","spring":"春天/弹簧","staff":"员工","stairs":"楼梯","standard":"标准的","starter":"开胃菜","statues":"雕像（复数）","stay":"停留","staying":"停留","steak":"牛排","steep":"陡的","step":"步骤","stereotypes":"刻板印象（复数）","stick":"粘住/棍","sticks":"棍（复数）","stopped":"停了","stops":"停止（三单）","store":"商店","stories":"故事（复数）","strangers":"陌生人（复数）","street":"街道","streets":"街道（复数）","strong":"强壮的","struggled":"挣扎了","stuck":"卡住了","students":"学生（复数）","studies":"学习/研究（三单）","styles":"风格（复数）","suggest":"建议","summer":"夏天","supermarket":"超市","surprising":"令人惊讶的","surroundings":"环境","swallow":"吞咽","symptoms":"症状（复数）","system":"系统","tablets":"药片/平板（复数）","taboos":"禁忌（复数）","takeoff":"起飞","taking":"拿","talk":"说话","talking":"说话","taller":"更高的","tap":"轻点/自来水","tastes":"尝起来（三单）","taught":"教了（teach 过去式）","temples":"寺庙（复数）","terrace":"露台","terrible":"糟糕的","text":"文本/发短信","th":"第（序数后缀）","thailand":"泰国（地名）","that'll":"那将会","that's":"那是","theft":"盗窃","their":"他们的","them":"他们（宾格）","there's":"有/那里是","these":"这些","they're":"他们是","third":"第三","thirsty":"口渴的","thirty-minute":"三十分钟的","thirty-two":"三十二","those":"那些","thoughts":"想法（复数）","throat":"喉咙","tidy":"整洁的","tight":"紧的","tipping":"给小费","tiring":"累人的","tissues":"纸巾（复数）","tokyo":"东京（地名）","told":"告诉（tell 过去式）","tom":"汤姆（人名）","toothache":"牙痛","top":"顶部","total":"总的","touch":"触摸","tourist":"游客","tourists":"游客（复数）","toward":"朝向","towels":"毛巾（复数）","traditional":"传统的","traditions":"传统（复数）","traffic":"交通","trains":"火车（复数）","transportation":"交通","travel":"旅行","travel-size":"旅行装","traveler":"旅行者","travelers":"旅行者（复数）","traveling":"旅行","tried":"试过（try 过去式）","truly":"真正地","turn":"转/轮到","turned":"转了","tv":"电视","twenty-five":"二十五","twenty-five-minute":"二十五分钟的","twice":"两次","type":"类型","understand":"理解","understanding":"理解","updates":"更新（复数）","uploading":"上传","upper":"上面的","usb-c":"USB-C 接口","use":"使用","useful":"有用的","usually":"通常","valid":"有效的","validate":"验证","varies":"变化（三单）","vary":"变化","vegan":"纯素的","vegetables":"蔬菜（复数）","video":"视频","videos":"视频（复数）","views":"景色/观点（复数）","village":"村庄","visited":"参观了","visiting":"参观","visitor":"访客","visitors":"访客（复数）","voice":"声音","walk-in":"无需预约的","walked":"走了","walking":"走路","wall":"墙","wallet":"钱包","wang":"王（姓氏）","warmer":"更暖的","wash":"洗","watched":"看了","watching":"观看","we'll":"我们将","wearing":"穿着","website":"网站","weekends":"周末（复数）","western":"西方的","westside":"西区","wet":"湿的","what's":"是什么","whether":"是否","which":"哪一个","while":"当…时","whole":"整个的","wine":"葡萄酒","within":"在…之内","without":"没有","woke":"醒来（wake 过去式）","wore":"穿了（wear 过去式）","workout":"锻炼","world":"世界","worry":"担心","worse":"更糟的","wow":"哇","written":"写的（write 过去分词）","wrong":"错误的","wrote":"写了（write 过去式）","yard":"院子","yet":"还/已经","yoga":"瑜伽","york":"约克/纽约（地名）","you'll":"你将会","you're":"你是","yourself":"你自己","yuan":"元（人民币）","zero":"零"
+};
+Object.keys(EN_CN_EXTRA).forEach(function(k){ if(!BASIC_DICT[k]) BASIC_DICT[k] = EN_CN_EXTRA[k]; });
+
 function lookupBasicWord(word) {
   if (!word) return null;
-  var w = word.toLowerCase().replace(/[^a-z']/g, '');
+  // 保留连字符和撇号，避免 air-conditioned / can't 之类被截断
+  var w = String(word).toLowerCase().replace(/[^a-z'\-]/g, '').replace(/^-+|-+$/g, '');
+  if (!w) return null;
   if (BASIC_DICT[w]) return BASIC_DICT[w];
-  var singular = w.replace(/s$/, '');
-  if (BASIC_DICT[singular]) return BASIC_DICT[singular];
-  var past = w.replace(/ed$/, '');
-  if (BASIC_DICT[past]) return BASIC_DICT[past];
-  var ing = w.replace(/ing$/, '');
-  if (BASIC_DICT[ing]) return BASIC_DICT[ing];
+  var flat = w.replace(/-/g, '');
+  if (flat !== w && BASIC_DICT[flat]) return BASIC_DICT[flat];
+  var cands = [flat, flat.replace(/s$/, ''), flat.replace(/es$/, ''), flat.replace(/ed$/, ''),
+    flat.replace(/d$/, ''), flat.replace(/ing$/, ''), flat.replace(/ing$/, '').replace(/(.)\1$/, '$1')];
+  for (var i = 0; i < cands.length; i++) {
+    if (cands[i] && BASIC_DICT[cands[i]]) return BASIC_DICT[cands[i]];
+  }
   return null;
 }
 
@@ -8817,7 +8826,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V50</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V51</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -8990,7 +8999,7 @@ document.addEventListener('keydown', function(e) {
 // ===== PWA / Service Worker =====
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=50').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=51').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
