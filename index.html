@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v51">
+<meta name="version" content="te_v52">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -2265,7 +2265,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v51</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v52</div>
         </div>
       </div>
     </div>
@@ -2442,6 +2442,8 @@ const Store = (function() {
           resolve(true);
         };
         req.onerror = function() { resolve(false); };
+        // V52: 若升级被其它标签页阻塞（onblocked），立即回退到 localStorage，避免 Promise 永久挂起导致整页无响应
+        req.onblocked = function() { resolve(false); };
       } catch(e) { resolve(false); }
     });
   }
@@ -8826,7 +8828,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V51</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V52</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -8998,15 +9000,17 @@ document.addEventListener('keydown', function(e) {
 
 // ===== PWA / Service Worker =====
 if ('serviceWorker' in navigator) {
+  // V52: 防止"双重/循环自动刷新"——首次安装不刷新；后续仅在控制器真正换代时刷新一次。
+  var __swHadController = !!navigator.serviceWorker.controller;
+  var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=51').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=52').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
           nw.addEventListener('statechange', function() {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              nw.postMessage('SKIP_WAITING');
-              setTimeout(function() { window.location.reload(); }, 300);
+              nw.postMessage('SKIP_WAITING'); // 交由 controllerchange 统一刷新一次
             }
           });
         }
@@ -9015,6 +9019,9 @@ if ('serviceWorker' in navigator) {
     }).catch(function(err) {});
   });
   navigator.serviceWorker.addEventListener('controllerchange', function() {
+    if (__swReloading) return;
+    if (!__swHadController) { __swHadController = true; return; }
+    __swReloading = true;
     window.location.reload();
   });
 }
@@ -9022,17 +9029,27 @@ if ('serviceWorker' in navigator) {
 // ===== INIT =====
 init();
 function init() {
-  Store.init().then(() => {
-    setSyncReady(true);
+  // V52: 启动兜底 —— 即使 Store 初始化失败或卡住，也要把界面渲染出来，避免整页"点了没反应"。
+  var booted = false;
+  function boot() {
+    if (booted) return;
+    booted = true;
+    try { setSyncReady(true); } catch (e) {}
     try { backfillLearningRecords(); } catch (e) {}
-    renderHome();
-    checkReminder();
-    loadVoices();
-    if (isSyncEnabled()) {
-      if (typeof syncTimer !== 'undefined' && syncTimer) clearTimeout(syncTimer);
-      setTimeout(function() { syncNow('auto'); }, 600);
-    }
-  });
+    try { renderHome(); } catch (e) {}
+    try { checkReminder(); } catch (e) {}
+    try { loadVoices(); } catch (e) {}
+    try {
+      if (isSyncEnabled()) {
+        if (typeof syncTimer !== 'undefined' && syncTimer) clearTimeout(syncTimer);
+        setTimeout(function() { syncNow('auto'); }, 600);
+      }
+    } catch (e) {}
+  }
+  // 3.5 秒内没有完成初始化，就直接用本地缓存渲染（IDB 卡死时也能用）
+  var watchdog = setTimeout(function() { if (!booted) boot(); }, 3500);
+  Store.init().then(function() { clearTimeout(watchdog); boot(); },
+                     function() { clearTimeout(watchdog); boot(); });
 }
 </script>
 </body>
