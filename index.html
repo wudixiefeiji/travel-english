@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v57">
+<meta name="version" content="te_v58">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2288,7 +2288,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v57</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v58</div>
         </div>
       </div>
     </div>
@@ -4044,6 +4044,15 @@ function renderDailyGoal() {
   if (bar) bar.style.width = Math.min(100, g ? Math.round(n / g * 100) : 0) + '%';
   var badge = document.getElementById('dg-done-badge');
   if (badge) badge.style.display = (n >= g) ? 'inline-block' : 'none';
+  // V58: 目标达成提示（每天一次）
+  if (g > 0 && n >= g) {
+    var _d = new Date();
+    var _dk = _d.getFullYear() + '-' + (_d.getMonth() + 1) + '-' + _d.getDate();
+    if (Store.get('goalDay', '') !== _dk) {
+      Store.set('goalDay', _dk);
+      showToast('🎉 今日目标达成：' + g + ' 词');
+    }
+  }
 }
 
 // ===== V55: 听音辨词 =====
@@ -4252,6 +4261,14 @@ function renderCard() {
   // V43: learning record badge
   var wLearned = isWordLearned(w.word);
   if (wLearned) html += '<div class="eb-badge learned">✓ 已学</div>';
+  // V58: 易错词徽标
+  var _ep = Store.get('errorPool', []);
+  for (var _ei = 0; _ei < _ep.length; _ei++) {
+    if (_ep[_ei] && _ep[_ei].word && _ep[_ei].word.toLowerCase() === String(w.word || '').toLowerCase()) {
+      html += '<div class="eb-badge" style="background:rgba(249,115,22,.14);color:#F97316">易错 ×' + (_ep[_ei].errorCount || 1) + '</div>';
+      break;
+    }
+  }
 
   // V10: Bookmark button
   var inNb = isInNotebook(w.word);
@@ -4263,6 +4280,10 @@ function renderCard() {
   html += '<div class="wc-action-btn learned ' + (wLearned?'saved':'') + '" onclick="event.stopPropagation();markCurrentLearned()">';
   html += '<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>';
   html += wLearned ? '已记录' : '标记已学';
+  html += '</div>';
+  html += '<div class="wc-action-btn" onclick="event.stopPropagation();speakSlowWord(this)" data-word="' + escAttr(w.word) + '">';
+  html += '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  html += '慢速';
   html += '</div></div>';
 
   c.innerHTML = html;
@@ -5056,6 +5077,14 @@ function renderStats() {
   CATEGORIES.forEach(function(cat) {
     html += '<div class="stats-filter-btn ' + (statsFilter===cat.id?'active':'') + '" onclick="setStatsFilter(\'' + cat.id + '\')">' + esc(cat.name) + '</div>';
   });
+  html += '</div>';
+
+  // V58: 今日概览（今日已学 / 每日目标 / 连续天数）
+  var _todayN = getTodayLearnedCount(), _dgGoal = getDailyGoal(), _dgStreak = getStudyStreak();
+  html += '<div style="display:flex;gap:8px;margin-bottom:12px">';
+  html += '<div style="flex:1;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:center"><div style="font-size:18px;font-weight:900">' + _todayN + '</div><div style="font-size:11px;color:var(--t3)">今日已学</div></div>';
+  html += '<div style="flex:1;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:center"><div style="font-size:18px;font-weight:900">' + _dgGoal + '</div><div style="font-size:11px;color:var(--t3)">每日目标</div></div>';
+  html += '<div style="flex:1;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:center"><div style="font-size:18px;font-weight:900">' + _dgStreak + '</div><div style="font-size:11px;color:var(--t3)">连续天数</div></div>';
   html += '</div>';
 
   html += '<div class="stats-hero"><div class="sh-num">' + doneCount + ' / ' + total + '</div>';
@@ -5960,6 +5989,12 @@ function getPinyin(word){
 // ===== UTILS =====
 function toggleFlip(el) { el.classList.toggle('flipped'); }
 function speakWord(el) { speak(el.dataset.word); }
+function speakSlowWord(el) {
+  var w = el && el.getAttribute ? el.getAttribute('data-word') : '';
+  if (!w) return;
+  if (window.TTS) { try { TTS.play(w, { rate: 0.6, split: false, mode: 'slow' }); return; } catch (e) {} }
+  speak(w);
+}
 function escAttr(s) { if (!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 // V50: 单字音节拆分（近似音节）。让单个单词也能“拆读”。
@@ -9154,7 +9189,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V57</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V58</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9330,7 +9365,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=57').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=58').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
