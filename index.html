@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v54">
+<meta name="version" content="te_v55">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2070,6 +2070,28 @@ body{color:var(--t1)}
 
         <div id="learn-records"></div>
 
+        <div style="margin:14px 0;padding:16px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--line)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="font-weight:800;font-size:15px">核心必背词</div>
+            <div id="core-prog-text" style="font-size:12px;color:var(--t2)">0 / 0 词</div>
+          </div>
+          <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:12px">
+            <div id="core-prog-bar" style="height:100%;width:0%;background:var(--ga);transition:width .3s"></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn primary" style="flex:1;min-width:110px;font-size:13px" onclick="openCoreWords('card')">开始背单词</button>
+            <button class="btn sec" style="flex:1;min-width:88px;font-size:13px" onclick="openCoreWords('listen')">听音辨词</button>
+            <button class="btn sec" style="flex:1;min-width:88px;font-size:13px" onclick="openCoreWords('cloze')">例句填空</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:var(--t2)">
+            <span>今日目标 <b id="dg-progress" style="color:var(--t1)">0 / 20 词</b> <span id="dg-done-badge" style="display:none;color:var(--grn);font-weight:700;margin-left:4px">✓ 达成</span></span>
+            <span onclick="cycleDailyGoal()" style="cursor:pointer;color:var(--cyan2);font-weight:600">调整目标</span>
+          </div>
+          <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:6px">
+            <div id="dg-bar" style="height:100%;width:0%;background:var(--gd);transition:width .3s"></div>
+          </div>
+        </div>
+
         <div class="today-tasks" id="today-tasks">
           <div class="tt-head">
             <div class="tt-title">今日任务</div>
@@ -2266,7 +2288,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v54</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v55</div>
         </div>
       </div>
     </div>
@@ -2458,7 +2480,7 @@ const Store = (function() {
   var DB_NAME = 'te_v14_db';
   var STORE_NAME = 'kv';
   var cache = {};
-  var KNOWN_KEYS = ['done', 'lastStudy', 'studyLog', 'notebook', 'reviews', 'ttsSettings', 'learned', 'lastPos', 'learnedMigrated', 'syncCfg', 'syncMeta'];
+  var KNOWN_KEYS = ['done', 'lastStudy', 'studyLog', 'notebook', 'reviews', 'ttsSettings', 'learned', 'lastPos', 'learnedMigrated', 'syncCfg', 'syncMeta', 'dailyGoal'];
 
   function initIDB() {
     return new Promise(function(resolve) {
@@ -2563,7 +2585,7 @@ if (typeof __v16MigrateDone === 'function') __v16MigrateDone();
 const S = Store;
 
 // ===== V45: Cloud Sync (jsonbin.io) =====
-var SYNC_KEYS = ['done','lastStudy','studyLog','notebook','reviews','learned','lastPos','learnedMigrated','errorPool'];
+var SYNC_KEYS = ['done','lastStudy','studyLog','notebook','reviews','learned','lastPos','learnedMigrated','errorPool','dailyGoal'];
 var SYNC_BASE = (function(){ try { return window.__SYNC_BASE__ || 'https://api.jsonbin.io'; } catch(e){ return 'https://api.jsonbin.io'; } })();
 var __deviceId = 'dev-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
 var syncReady = false;
@@ -2577,6 +2599,7 @@ function syncDefault(k) {
   if (k === 'lastStudy') return 0;
   if (k === 'lastPos') return null;
   if (k === 'learnedMigrated') return false;
+  if (k === 'dailyGoal') return 0;
   return {};
 }
 function isSyncEnabled() {
@@ -2606,6 +2629,7 @@ function uniqArr(a) {
 function mergeSyncValue(key, local, remote) {
   if (remote === undefined || remote === null) return local;
   if (local === undefined || local === null) return remote;
+  if (key === 'dailyGoal') return Number(remote) || Number(local) || 0;
   if (key === 'learned') {
     var out = Object.assign({}, remote);
     Object.keys(local).forEach(function(w) {
@@ -3394,6 +3418,8 @@ function renderHome() {
   if (hsStreak) hsStreak.textContent = getStudyStreak();
   var hmLearned = document.getElementById('hm-learned');
   if (hmLearned) hmLearned.textContent = getLearnedCount();
+  try { renderCoreProgress(); } catch (e) {}
+  try { renderDailyGoal(); } catch (e) {}
 
   // today's lesson drives the three activity rings
   var target = getActiveDay();
@@ -3854,6 +3880,8 @@ function setWordMode(m) {
   quizState = null;
   dictResults = null;
   buildState = null;
+  listenState = null;
+  clozeState = null;
   renderWords();
 }
 
@@ -3881,14 +3909,223 @@ function updateWordBar(show, idx, total) {
   if (prog) prog.textContent = (Math.min(idx + 1, total)) + ' / ' + total;
 }
 
+// ===== V55: 核心必背词书（面向零基础 · 旅行 + 日常高频） =====
+var CORE_WORDS = [
+  {word:'hello',translation:'你好'},{word:'hi',translation:'嗨'},{word:'goodbye',translation:'再见'},
+  {word:'please',translation:'请'},{word:'thank you',translation:'谢谢'},{word:'sorry',translation:'对不起'},
+  {word:'excuse me',translation:'打扰一下'},{word:'yes',translation:'是'},{word:'no',translation:'不'},
+  {word:'ok',translation:'好的'},{word:'name',translation:'名字'},{word:'friend',translation:'朋友'},
+  {word:'family',translation:'家庭'},{word:'mother',translation:'妈妈'},{word:'father',translation:'爸爸'},
+  {word:'brother',translation:'兄弟'},{word:'sister',translation:'姐妹'},{word:'work',translation:'工作'},
+  {word:'home',translation:'家'},{word:'school',translation:'学校'},{word:'study',translation:'学习'},
+  {word:'learn',translation:'学会'},{word:'eat',translation:'吃'},{word:'drink',translation:'喝'},
+  {word:'sleep',translation:'睡觉'},{word:'wake',translation:'醒来'},{word:'buy',translation:'买'},
+  {word:'sell',translation:'卖'},{word:'go',translation:'去'},{word:'come',translation:'来'},
+  {word:'want',translation:'想要'},{word:'need',translation:'需要'},{word:'like',translation:'喜欢'},
+  {word:'love',translation:'爱'},{word:'know',translation:'知道'},{word:'understand',translation:'理解'},
+  {word:'speak',translation:'说'},{word:'listen',translation:'听'},{word:'read',translation:'读'},
+  {word:'write',translation:'写'},{word:'see',translation:'看见'},{word:'look',translation:'看'},
+  {word:'hear',translation:'听见'},{word:'say',translation:'说'},{word:'tell',translation:'告诉'},
+  {word:'ask',translation:'问'},{word:'answer',translation:'回答'},{word:'good',translation:'好的'},
+  {word:'bad',translation:'坏的'},{word:'big',translation:'大的'},{word:'small',translation:'小的'},
+  {word:'hot',translation:'热的'},{word:'cold',translation:'冷的'},{word:'happy',translation:'开心的'},
+  {word:'sad',translation:'难过的'},{word:'tired',translation:'累的'},{word:'hungry',translation:'饿的'},
+  {word:'thirsty',translation:'渴的'},{word:'beautiful',translation:'美丽的'},{word:'new',translation:'新的'},
+  {word:'old',translation:'旧的/老的'},{word:'fast',translation:'快的'},{word:'slow',translation:'慢的'},
+  {word:'easy',translation:'容易的'},{word:'difficult',translation:'困难的'},{word:'passport',translation:'护照'},
+  {word:'visa',translation:'签证'},{word:'airport',translation:'机场'},{word:'flight',translation:'航班'},
+  {word:'ticket',translation:'票'},{word:'gate',translation:'登机口'},{word:'luggage',translation:'行李'},
+  {word:'suitcase',translation:'行李箱'},{word:'backpack',translation:'背包'},{word:'boarding pass',translation:'登机牌'},
+  {word:'departure',translation:'出发'},{word:'arrival',translation:'到达'},{word:'terminal',translation:'航站楼'},
+  {word:'customs',translation:'海关'},{word:'hotel',translation:'酒店'},{word:'room',translation:'房间'},
+  {word:'reservation',translation:'预订'},{word:'check-in',translation:'入住/值机'},{word:'check-out',translation:'退房'},
+  {word:'key',translation:'钥匙'},{word:'breakfast',translation:'早餐'},{word:'lunch',translation:'午餐'},
+  {word:'dinner',translation:'晚餐'},{word:'menu',translation:'菜单'},{word:'order',translation:'点餐/订单'},
+  {word:'bill',translation:'账单'},{word:'tip',translation:'小费'},{word:'waiter',translation:'服务员'},
+  {word:'water',translation:'水'},{word:'coffee',translation:'咖啡'},{word:'tea',translation:'茶'},
+  {word:'food',translation:'食物'},{word:'restaurant',translation:'餐厅'},{word:'train',translation:'火车'},
+  {word:'bus',translation:'公交车'},{word:'taxi',translation:'出租车'},{word:'subway',translation:'地铁'},
+  {word:'station',translation:'车站'},{word:'platform',translation:'站台'},{word:'map',translation:'地图'},
+  {word:'direction',translation:'方向'},{word:'left',translation:'左边'},{word:'right',translation:'右边'},
+  {word:'straight',translation:'直走'},{word:'near',translation:'附近'},{word:'far',translation:'远的'},
+  {word:'money',translation:'钱'},{word:'cash',translation:'现金'},{word:'card',translation:'卡'},
+  {word:'price',translation:'价格'},{word:'cheap',translation:'便宜的'},{word:'expensive',translation:'贵的'},
+  {word:'change',translation:'零钱/改变'},{word:'help',translation:'帮助'},{word:'police',translation:'警察'},
+  {word:'hospital',translation:'医院'},{word:'doctor',translation:'医生'},{word:'pharmacy',translation:'药房'},
+  {word:'medicine',translation:'药'},{word:'bathroom',translation:'洗手间'},{word:'toilet',translation:'厕所'},
+  {word:'exit',translation:'出口'},{word:'entrance',translation:'入口'},{word:'open',translation:'开的'},
+  {word:'closed',translation:'关的'},{word:'today',translation:'今天'},{word:'tomorrow',translation:'明天'},
+  {word:'yesterday',translation:'昨天'},{word:'morning',translation:'早上'},{word:'afternoon',translation:'下午'},
+  {word:'evening',translation:'傍晚'},{word:'night',translation:'夜晚'},{word:'hour',translation:'小时'},
+  {word:'minute',translation:'分钟'},{word:'time',translation:'时间'},{word:'day',translation:'天'},
+  {word:'week',translation:'周'},{word:'month',translation:'月'}
+];
+function coreWordObjects() {
+  return CORE_WORDS.map(function(x){ return { word: x.word, translation: x.translation, exampleEn: '', exampleCn: '' }; });
+}
+function getCoreLearnedCount() {
+  var n = 0;
+  CORE_WORDS.forEach(function(x){ if (isWordLearned(x.word)) n++; });
+  return n;
+}
+function openCoreWords(mode) {
+  curWords = coreWordObjects();
+  curDay = null; curCategory = null; wIdx = 0; wMode = mode || 'card';
+  quizState = null; dictResults = null; buildState = null; listenState = null; clozeState = null;
+  var t = document.getElementById('w-title'); if (t) t.textContent = '核心必背词';
+  showPage('pg-words');
+  renderWords();
+}
+function renderCoreProgress() {
+  var el = document.getElementById('core-prog-text'); if (!el) return;
+  var n = getCoreLearnedCount(), t = CORE_WORDS.length;
+  el.textContent = n + ' / ' + t + ' 词';
+  var bar = document.getElementById('core-prog-bar');
+  if (bar) bar.style.width = (t ? Math.round(n / t * 100) : 0) + '%';
+}
+
+// ===== V55: 每日目标 =====
+function getDailyGoal() { var g = Number(Store.get('dailyGoal', 0)); return g > 0 ? g : 20; }
+function setDailyGoal(v) { Store.set('dailyGoal', v); renderDailyGoal(); }
+function cycleDailyGoal() {
+  var g = getDailyGoal();
+  var next = g <= 10 ? 20 : g <= 20 ? 30 : g <= 30 ? 50 : 10;
+  setDailyGoal(next);
+  showToast('每日目标：' + next + ' 词');
+}
+function getTodayLearnedCount() {
+  var learned = Store.get('learned', {});
+  var start = new Date(); start.setHours(0, 0, 0, 0);
+  var s = start.getTime(), n = 0;
+  Object.keys(learned).forEach(function(k){ var r = learned[k]; if (r && Number(r.ts) >= s) n++; });
+  return n;
+}
+function renderDailyGoal() {
+  var el = document.getElementById('dg-progress'); if (!el) return;
+  var n = getTodayLearnedCount(), g = getDailyGoal();
+  el.textContent = n + ' / ' + g + ' 词';
+  var bar = document.getElementById('dg-bar');
+  if (bar) bar.style.width = Math.min(100, g ? Math.round(n / g * 100) : 0) + '%';
+  var badge = document.getElementById('dg-done-badge');
+  if (badge) badge.style.display = (n >= g) ? 'inline-block' : 'none';
+}
+
+// ===== V55: 听音辨词 =====
+var listenState = null;
+function renderListen() {
+  updateWordBar(false);
+  var words = curWords, c = document.getElementById('w-content');
+  if (!listenState) {
+    var pool = words.filter(Boolean).slice().sort(function(){ return Math.random() - 0.5; });
+    var qLen = Math.min(10, pool.length);
+    if (!qLen) { c.innerHTML = '<div class="empty-state">没有足够词汇出题</div>'; return; }
+    listenState = { round: 0, score: 0, total: qLen, questions: [] };
+    for (var i = 0; i < qLen; i++) {
+      var correct = pool[i]; if (!correct) continue;
+      var others = words.filter(function(w){ return w && w.word !== correct.word; }).sort(function(){ return Math.random() - 0.5; }).slice(0, 3);
+      var opts = [correct].concat(others).sort(function(){ return Math.random() - 0.5; });
+      listenState.questions.push({ word: correct.word, translation: correct.translation, options: opts.map(function(o){ return o.translation; }), correctIdx: opts.indexOf(correct) });
+    }
+  }
+  if (listenState.round >= listenState.questions.length) {
+    var pct = Math.round(listenState.score / listenState.total * 100);
+    c.innerHTML = '<div class="empty-state"><div style="font-size:52px;font-weight:900">' + listenState.score + '/' + listenState.total + '</div><div style="color:var(--t2);margin:8px 0 16px">听音辨词 · 正确率 ' + pct + '%</div><div class="btn-row"><button class="btn primary" onclick="finishPractice()">完成返回</button><button class="btn sec" onclick="listenState=null;renderWords()">再来一轮</button></div></div>';
+    return;
+  }
+  var q = listenState.questions[listenState.round];
+  var html = '<div class="word-nav"><span class="wn-progress">第 ' + (listenState.round + 1) + ' / ' + listenState.total + ' 题 · 得分 ' + listenState.score + '</span></div>';
+  html += '<div style="text-align:center;padding:26px 20px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px">';
+  html += '<div style="font-size:13px;color:var(--t3);margin-bottom:12px">听发音，选出正确的中文释义</div>';
+  html += '<button class="btn primary" style="font-size:15px;padding:12px 22px" onclick="speakTextStr(\'' + q.word.replace(/'/g, "\\'") + '\')">🔊 播放发音</button>';
+  html += '</div>';
+  q.options.forEach(function(opt, i) { html += '<div class="qo" data-idx="' + i + '" onclick="answerListen(this,' + i + ',' + q.correctIdx + ')">' + esc(opt || '') + '</div>'; });
+  c.innerHTML = html;
+  setTimeout(function(){ speakTextStr(q.word); }, 250);
+}
+function answerListen(el, picked, correct) {
+  document.querySelectorAll('.qo').forEach(function(o){ o.style.pointerEvents = 'none'; });
+  var q = listenState.questions[listenState.round];
+  if (picked === correct) {
+    el.classList.add('correct'); listenState.score++;
+    if (q) { markWordKnown(q.word); markWordLearned(q.word, 'listen'); }
+  } else {
+    el.classList.add('wrong');
+    var all = document.querySelectorAll('.qo'); if (all[correct]) all[correct].classList.add('correct');
+    if (q) { addToNotebook(q.word, q.translation, curDay ? curDay.day : 0); addToErrorPool(q.word, q.translation, curDay ? curDay.day : 0); }
+  }
+  setTimeout(function(){ listenState.round++; renderWords(); }, 800);
+}
+
+// ===== V55: 例句填空 =====
+var clozeState = null;
+function getWordExample(word, translation) {
+  var w = String(word || '').toLowerCase().trim();
+  var C = (typeof EXAMPLE_SENTENCES !== 'undefined') ? EXAMPLE_SENTENCES[w] : null;
+  if (C && C.length) return C[0];
+  var ex = generateWordExamples(word, translation);
+  return (ex && ex.length) ? ex[0] : null;
+}
+function renderCloze() {
+  updateWordBar(false);
+  var c = document.getElementById('w-content');
+  if (!clozeState) {
+    var pool = curWords.filter(Boolean).slice().sort(function(){ return Math.random() - 0.5; });
+    var questions = [];
+    for (var i = 0; i < pool.length && questions.length < 10; i++) {
+      var w = pool[i]; if (!w) continue;
+      var ex = getWordExample(w.word, w.translation); if (!ex || !ex.en) continue;
+      questions.push({ word: w.word, translation: w.translation, en: ex.en, cn: ex.cn || '' });
+    }
+    if (!questions.length) { c.innerHTML = '<div class="empty-state">暂无可用例句</div>'; return; }
+    clozeState = { round: 0, score: 0, total: questions.length, questions: questions };
+  }
+  if (clozeState.round >= clozeState.questions.length) {
+    var pct = Math.round(clozeState.score / clozeState.total * 100);
+    c.innerHTML = '<div class="empty-state"><div style="font-size:52px;font-weight:900">' + clozeState.score + '/' + clozeState.total + '</div><div style="color:var(--t2);margin:8px 0 16px">例句填空 · 正确率 ' + pct + '%</div><div class="btn-row"><button class="btn primary" onclick="finishPractice()">完成返回</button><button class="btn sec" onclick="clozeState=null;renderWords()">再来一轮</button></div></div>';
+    return;
+  }
+  var q = clozeState.questions[clozeState.round];
+  var kw = q.word.split('/')[0].trim().split(/\s+/)[0];
+  var re = new RegExp('\\b' + kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+  var blanked = q.en.replace(re, '______');
+  if (blanked === q.en) blanked = q.en.replace(new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '______');
+  var others = curWords.filter(function(x){ return x && x.word !== q.word; }).sort(function(){ return Math.random() - 0.5; }).slice(0, 3).map(function(x){ return x.word; });
+  var opts = [q.word].concat(others).sort(function(){ return Math.random() - 0.5; });
+  var html = '<div class="word-nav"><span class="wn-progress">第 ' + (clozeState.round + 1) + ' / ' + clozeState.total + ' 题 · 得分 ' + clozeState.score + '</span></div>';
+  html += '<div style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px">';
+  html += '<div style="font-size:13px;color:var(--t3);margin-bottom:10px">选词填空 · ' + esc(q.translation) + '</div>';
+  html += '<div style="font-size:17px;line-height:1.7;color:var(--t1)">' + esc(blanked) + '</div>';
+  if (q.cn) html += '<div style="font-size:13px;color:var(--t2);margin-top:8px">' + esc(q.cn) + '</div>';
+  html += '</div>';
+  opts.forEach(function(opt, i) {
+    html += '<div class="qo" data-idx="' + i + '" onclick="answerCloze(this,\'' + opt.replace(/'/g, "\\'") + '\',\'' + q.word.replace(/'/g, "\\'") + '\')">' + esc(opt) + '</div>';
+  });
+  c.innerHTML = html;
+}
+function answerCloze(el, picked, correctWord) {
+  document.querySelectorAll('.qo').forEach(function(o){ o.style.pointerEvents = 'none'; });
+  var q = clozeState.questions[clozeState.round];
+  if (picked === correctWord) {
+    el.classList.add('correct'); clozeState.score++;
+    markWordKnown(q.word); markWordLearned(q.word, 'cloze');
+  } else {
+    el.classList.add('wrong');
+    addToNotebook(q.word, q.translation, curDay ? curDay.day : 0);
+    addToErrorPool(q.word, q.translation, curDay ? curDay.day : 0);
+  }
+  setTimeout(function(){ clozeState.round++; renderWords(); }, 800);
+}
+
 function renderWords() {
   const words = curWords;
   const bar = document.getElementById('w-mode-bar');
-  bar.innerHTML = '<button class="' + (wMode==='card'?'active':'') + '" data-mode="card" onclick="setWordMode(this.dataset.mode)">卡片</button><button class="' + (wMode==='dict'?'active':'') + '" data-mode="dict" onclick="setWordMode(this.dataset.mode)">听写</button><button class="' + (wMode==='quiz'?'active':'') + '" data-mode="quiz" onclick="setWordMode(this.dataset.mode)">选择</button><button class="' + (wMode==='build'?'active':'') + '" data-mode="build" onclick="setWordMode(this.dataset.mode)">造句</button>';
+  bar.innerHTML = '<button class="' + (wMode==='card'?'active':'') + '" data-mode="card" onclick="setWordMode(this.dataset.mode)">卡片</button><button class="' + (wMode==='dict'?'active':'') + '" data-mode="dict" onclick="setWordMode(this.dataset.mode)">听写</button><button class="' + (wMode==='listen'?'active':'') + '" data-mode="listen" onclick="setWordMode(this.dataset.mode)">听音</button><button class="' + (wMode==='quiz'?'active':'') + '" data-mode="quiz" onclick="setWordMode(this.dataset.mode)">选择</button><button class="' + (wMode==='cloze'?'active':'') + '" data-mode="cloze" onclick="setWordMode(this.dataset.mode)">填空</button><button class="' + (wMode==='build'?'active':'') + '" data-mode="build" onclick="setWordMode(this.dataset.mode)">造句</button>';
   document.getElementById('w-counter').textContent = (wIdx+1) + '/' + words.length;
 
   if (wMode === 'card') renderCard();
   else if (wMode === 'dict') renderDict();
+  else if (wMode === 'listen') renderListen();
+  else if (wMode === 'cloze') renderCloze();
   else if (wMode === 'build') renderBuild();
   else renderQuiz();
 }
@@ -4463,7 +4700,9 @@ function openDlg() {
     const isYou = line.role && line.role.toUpperCase() === 'YOU';
     html += '<div class="dl-line"><div class="dl-role ' + (isYou?'you':'other') + '">' + (line.role||'') + '</div>';
     html += '<div class="dl-text" onclick="speakText(this,event)" data-text="' + escAttr(line.textEn||'') + '">';
-    html += '<div class="en">' + makeClickableWords(line.textEn||'') + '</div><div class="cn">' + esc(line.textCn||'') + '</div></div></div>';
+    html += '<div class="en">' + makeClickableWords(line.textEn||'') + '</div>';
+    if (String(line.textCn||'').trim()) html += '<div class="cn">' + esc(line.textCn) + '</div>';
+    html += '</div></div>';
     html += '<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)"><button class="pron-btn" onclick="event.stopPropagation();startPronunciation(\'' + (line.textEn||'').replace(/'/g,"\\'") + '\', this.nextElementSibling, this)">跟读</button><div></div></div>';
   });
   html += '<div style="margin-top:16px"><button class="btn cyan" onclick="speakDlg()">朗读全部对话</button>';
@@ -8879,7 +9118,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V54</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V55</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9055,7 +9294,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=54').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=55').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
