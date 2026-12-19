@@ -16,9 +16,10 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v52">
+<meta name="version" content="te_v53">
 <title>谢飞机</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior-y:contain}
@@ -2265,7 +2266,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v52</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v53</div>
         </div>
       </div>
     </div>
@@ -2667,7 +2668,20 @@ function syncNow(mode) {
     showToast('同步完成'); refreshSyncUI();
   }).catch(function(e) {
     var meta = getSyncMeta(); meta.lastError = String(e && e.message || e); setSyncMeta(meta);
-    showToast('同步失败：' + (e && e.message || e));
+    var isNetworkError = /网络|network|timeout|fetch|Failed to fetch/i.test(e && e.message || '');
+    // V53: 网络错误时自动重试（指数退避），最多3次
+    if (isNetworkError && !window.__syncRetryCount) {
+      window.__syncRetryCount = 0;
+    }
+    if (isNetworkError && (window.__syncRetryCount || 0) < 3) {
+      window.__syncRetryCount = (window.__syncRetryCount || 0) + 1;
+      var delay = Math.min(2000 * Math.pow(2, window.__syncRetryCount - 1), 8000); // 2s, 4s, 8s
+      setTimeout(function() {
+        if (navigator.onLine && isSyncEnabled()) {
+          syncNow('auto');
+        }
+      }, delay);
+    }
   }).then(function() {
     syncBusy = false; renderSyncSettings();
     // If local data changed while this sync was in-flight, push again so the update isn't lost.
@@ -8828,7 +8842,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V52</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V53</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9004,7 +9018,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=52').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=53').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
@@ -9028,6 +9042,34 @@ if ('serviceWorker' in navigator) {
 
 // ===== INIT =====
 init();
+// V53: 网络状态监听 —— 离线时提示用户，上线后自动同步
+(function() {
+  function showOfflineBanner(show) {
+    var banner = document.getElementById('offline-banner');
+    if (!banner && show) {
+      banner = document.createElement('div');
+      banner.id = 'offline-banner';
+      banner.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#F97316;color:#fff;text-align:center;padding:8px 12px;font-size:14px;font-weight:600;z-index:9999;box-shadow:0 2px 8px rgba(0,0,0,.15)';
+      banner.textContent = '当前离线 · 学习记录将在联网后自动同步';
+      document.body.appendChild(banner);
+    } else if (banner) {
+      banner.style.display = show ? 'block' : 'none';
+    }
+  }
+  window.addEventListener('offline', function() {
+    showOfflineBanner(true);
+  });
+  window.addEventListener('online', function() {
+    showOfflineBanner(false);
+    if (isSyncEnabled()) {
+      setTimeout(function() { syncNow('auto'); }, 800);
+    }
+  });
+  // 初始状态
+  if (!navigator.onLine) {
+    setTimeout(function() { showOfflineBanner(true); }, 1500);
+  }
+})();
 function init() {
   // V52: 启动兜底 —— 即使 Store 初始化失败或卡住，也要把界面渲染出来，避免整页"点了没反应"。
   var booted = false;
