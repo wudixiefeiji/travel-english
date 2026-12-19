@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v58">
+<meta name="version" content="te_v59">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2090,6 +2090,7 @@ body{color:var(--t1)}
           <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:6px">
             <div id="dg-bar" style="height:100%;width:0%;background:var(--gd);transition:width .3s"></div>
           </div>
+          <div id="dg-adapt" style="display:none;margin-top:8px;font-size:11px;color:var(--org);cursor:pointer;font-weight:600" onclick="applyAdaptiveGoal()"></div>
         </div>
 
         <div class="today-tasks" id="today-tasks">
@@ -2288,7 +2289,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v58</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v59</div>
         </div>
       </div>
     </div>
@@ -2612,7 +2613,13 @@ const Store = (function() {
     try { if (window.__onStoreChange) window.__onStoreChange(k); } catch (e) {}
   }
 
-  return { init: init, get: get, set: set };
+  function setQuiet(k, v) {
+    cache[k] = v;
+    if (idbReady) idbSet(k, v);
+    lsSet(k, v);
+  }
+
+  return { init: init, get: get, set: set, setQuiet: setQuiet };
 })();
 
 // V16: Run migration after Store is defined
@@ -4053,6 +4060,74 @@ function renderDailyGoal() {
       showToast('🎉 今日目标达成：' + g + ' 词');
     }
   }
+  // V59: 自适应目标建议
+  var adapt = document.getElementById('dg-adapt');
+  if (adapt) {
+    var sug = null;
+    try { sug = getAdaptiveGoalSuggestion(); } catch (e) {}
+    if (sug) {
+      adapt.style.display = 'block';
+      adapt.textContent = '💡 近7天正确率 ' + sug.acc + '%（' + sug.total + ' 题），建议每日目标改为 ' + sug.goal + ' 词 · 点此应用';
+    } else {
+      adapt.style.display = 'none';
+    }
+  }
+}
+
+// ===== V59: 自适应难度（本地答题正确率） =====
+function recordAnswer(ok) {
+  try {
+    var d = new Date();
+    var dk = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    var arr = Store.get('skillStats', []);
+    if (!Array.isArray(arr)) arr = [];
+    var rec = null;
+    for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i].d === dk) { rec = arr[i]; break; } }
+    if (!rec) { rec = { d: dk, a: 0, c: 0 }; arr.push(rec); }
+    rec.a = (rec.a || 0) + 1;
+    if (ok) rec.c = (rec.c || 0) + 1;
+    arr.sort(function(x, y) { return String(x.d) < String(y.d) ? 1 : -1; });
+    if (arr.length > 30) arr = arr.slice(0, 30);
+    // 静默写入：不触发云同步，避免练习过程中频繁上传
+    if (typeof Store.setQuiet === 'function') Store.setQuiet('skillStats', arr); else Store.set('skillStats', arr);
+  } catch (e) {}
+}
+
+function getRecentAccuracy(days) {
+  days = days || 7;
+  var arr = Store.get('skillStats', []);
+  if (!Array.isArray(arr)) return null;
+  var cut = new Date(); cut.setHours(0, 0, 0, 0);
+  var cutoff = cut.getTime() - (days - 1) * 86400000;
+  var a = 0, c = 0;
+  arr.forEach(function(r) {
+    if (!r || !r.d) return;
+    var p = String(r.d).split('-');
+    var t = new Date(parseInt(p[0], 10), (parseInt(p[1], 10) || 1) - 1, parseInt(p[2], 10) || 1).getTime();
+    if (t >= cutoff) { a += (r.a || 0); c += (r.c || 0); }
+  });
+  if (a < 20) return null;
+  return { acc: Math.round(c / a * 100), total: a, correct: c };
+}
+
+function getAdaptiveGoalSuggestion() {
+  var s = getRecentAccuracy(7);
+  if (!s) return null;
+  var g = getDailyGoal();
+  if (!g) g = 20;
+  var sug = g;
+  if (s.acc >= 85) sug = Math.min(50, g + 5);
+  else if (s.acc < 60) sug = Math.max(10, g - 5);
+  if (sug === g) return null;
+  return { goal: sug, acc: s.acc, total: s.total };
+}
+
+function applyAdaptiveGoal() {
+  var sug = getAdaptiveGoalSuggestion();
+  if (!sug) { showToast('当前目标合适，继续保持'); return; }
+  Store.set('dailyGoal', sug.goal);
+  try { renderDailyGoal(); } catch (e) {}
+  showToast('已把每日目标调整为 ' + sug.goal + ' 词');
 }
 
 // ===== V55: 听音辨词 =====
@@ -4092,8 +4167,10 @@ function answerListen(el, picked, correct) {
   var q = listenState.questions[listenState.round];
   if (picked === correct) {
     el.classList.add('correct'); listenState.score++;
+    recordAnswer(true);
     if (q) { markWordKnown(q.word); markWordLearned(q.word, 'listen'); }
   } else {
+    recordAnswer(false);
     el.classList.add('wrong');
     var all = document.querySelectorAll('.qo'); if (all[correct]) all[correct].classList.add('correct');
     if (q) { addToNotebook(q.word, q.translation, curDay ? curDay.day : 0); addToErrorPool(q.word, q.translation, curDay ? curDay.day : 0); }
@@ -4152,8 +4229,10 @@ function answerCloze(el, picked, correctWord) {
   var q = clozeState.questions[clozeState.round];
   if (picked === correctWord) {
     el.classList.add('correct'); clozeState.score++;
+    recordAnswer(true);
     markWordKnown(q.word); markWordLearned(q.word, 'cloze');
   } else {
+    recordAnswer(false);
     el.classList.add('wrong');
     addToNotebook(q.word, q.translation, curDay ? curDay.day : 0);
     addToErrorPool(q.word, q.translation, curDay ? curDay.day : 0);
@@ -4732,8 +4811,10 @@ function answerQuiz(el, picked, correct) {
   var q = quizState.questions[quizState.round];
   if (picked === correct) {
     el.classList.add('correct'); quizState.score++;
+    recordAnswer(true);
     if (q) { markWordKnown(q.word); markWordLearned(q.word, 'quiz'); }
   } else {
+    recordAnswer(false);
     el.classList.add('wrong');
     document.querySelectorAll('.qo')[correct].classList.add('correct');
     if (q) { addToNotebook(q.word, q.translation, curDay ? curDay.day : 0); addToErrorPool(q.word, q.translation, curDay ? curDay.day : 0); }
@@ -5085,6 +5166,8 @@ function renderStats() {
   html += '<div style="flex:1;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:center"><div style="font-size:18px;font-weight:900">' + _todayN + '</div><div style="font-size:11px;color:var(--t3)">今日已学</div></div>';
   html += '<div style="flex:1;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:center"><div style="font-size:18px;font-weight:900">' + _dgGoal + '</div><div style="font-size:11px;color:var(--t3)">每日目标</div></div>';
   html += '<div style="flex:1;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:center"><div style="font-size:18px;font-weight:900">' + _dgStreak + '</div><div style="font-size:11px;color:var(--t3)">连续天数</div></div>';
+  var _acc7 = null; try { _acc7 = getRecentAccuracy(7); } catch (e) {}
+  if (_acc7) html += '<div style="flex:1;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:center"><div style="font-size:18px;font-weight:900">' + _acc7.acc + '%</div><div style="font-size:11px;color:var(--t3)">近7天正确率</div></div>';
   html += '</div>';
 
   html += '<div class="stats-hero"><div class="sh-num">' + doneCount + ' / ' + total + '</div>';
@@ -9189,7 +9272,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V58</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V59</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9365,7 +9448,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=58').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=59').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {

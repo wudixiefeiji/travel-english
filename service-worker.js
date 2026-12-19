@@ -1,5 +1,5 @@
-// Service Worker for 谢飞机 te_v58
-const CACHE = 'te-v58';
+// Service Worker for 谢飞机 te_v59
+const CACHE = 'te-v59';
 const ASSETS = [
   './',
   './index.html',
