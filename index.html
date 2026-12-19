@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v61">
+<meta name="version" content="te_v62">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2094,6 +2094,14 @@ body{color:var(--t1)}
           <div id="weak-box" style="display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(249,115,22,.08);border:1px solid rgba(249,115,22,.25);font-size:12px;color:var(--t1)"></div>
         </div>
 
+        <div id="daily-plan" style="display:none;margin:12px 0;padding:14px 16px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--line)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-weight:800;font-size:14px">今日学习清单</div>
+            <button class="btn primary sm" onclick="startDailyPlan()">一键开始</button>
+          </div>
+          <div id="daily-plan-detail" style="margin-top:6px;font-size:12px;color:var(--t2)"></div>
+        </div>
+
         <div class="today-tasks" id="today-tasks">
           <div class="tt-head">
             <div class="tt-title">今日任务</div>
@@ -2290,7 +2298,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v61</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v62</div>
         </div>
       </div>
     </div>
@@ -3464,6 +3472,7 @@ function renderHome() {
   if (hmLearned) hmLearned.textContent = getLearnedCount();
   try { renderCoreProgress(); } catch (e) {}
   try { renderDailyGoal(); } catch (e) {}
+  try { renderDailyPlan(); } catch (e) {}
 
   // today's lesson drives the three activity rings
   var target = getActiveDay();
@@ -4190,6 +4199,69 @@ function startWeakPractice(cat) {
   wIdx = 0; quizState = null; buildState = null; dictResults = null; wMode = 'quiz';
   showPage('pg-words');
   document.getElementById('w-title').textContent = '针对练习 · Day ' + best.day;
+  renderWords();
+}
+
+// ===== V62: 每日学习清单（新词 + 到期复习 + 错词 一键按序完成） =====
+function getDailyPlan() {
+  var target = null;
+  try { target = getActiveDay(); } catch (e) {}
+  var goal = getDailyGoal();
+  var todayN = getTodayLearnedCount();
+  var remain = Math.max(0, goal - todayN);
+  var newList = [];
+  if (target && remain > 0) {
+    (target.newWords || []).forEach(function(w) {
+      if (w && w.word && !isWordLearned(w.word) && newList.length < remain) newList.push({ word: w.word, translation: w.translation || '' });
+    });
+  }
+  var reviewList = [];
+  try { reviewList = getReviewWordList() || []; } catch (e) {}
+  var errorList = [];
+  try { errorList = getErrorPoolWords() || []; } catch (e) {}
+  var seen = {}, list = [];
+  function push(w, tag) {
+    if (!w || !w.word) return;
+    var k = w.word.toLowerCase();
+    if (seen[k]) return;
+    seen[k] = 1;
+    list.push({ word: w.word, translation: w.translation || '', tag: tag });
+  }
+  newList.forEach(function(w) { push(w, '新词'); });
+  reviewList.forEach(function(w) { push(w, '复习'); });
+  errorList.forEach(function(w) { push(w, '错词'); });
+  return {
+    day: target ? target.day : 0,
+    cat: target ? (target.category || 'travel') : '',
+    target: target,
+    newCount: newList.length,
+    reviewCount: reviewList.length,
+    errorCount: errorList.length,
+    list: list
+  };
+}
+
+function renderDailyPlan() {
+  var box = document.getElementById('daily-plan');
+  if (!box) return;
+  var p = null;
+  try { p = getDailyPlan(); } catch (e) {}
+  if (!p || !p.list.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  var el = document.getElementById('daily-plan-detail');
+  if (el) el.textContent = (p.day ? 'Day ' + p.day + ' · ' : '') + '新词 ' + p.newCount + ' · 到期复习 ' + p.reviewCount + ' · 错词 ' + p.errorCount + '（共 ' + p.list.length + ' 词）';
+}
+
+function startDailyPlan() {
+  var p = getDailyPlan();
+  if (!p.list.length) { showToast('今日任务已完成，可去核心词书加练'); return; }
+  curDay = p.target;
+  curCategory = p.cat;
+  curWords = p.list;
+  wIdx = 0; quizState = null; buildState = null; dictResults = null; wMode = 'card';
+  markStudyToday();
+  showPage('pg-words');
+  document.getElementById('w-title').textContent = '今日学习清单';
   renderWords();
 }
 
@@ -9358,7 +9430,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V61</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V62</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9534,7 +9606,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=61').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=62').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
