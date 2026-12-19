@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v60">
+<meta name="version" content="te_v61">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2290,7 +2290,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v60</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v61</div>
         </div>
       </div>
     </div>
@@ -8442,7 +8442,7 @@ var EB_INTERVALS = [1, 2, 4, 7, 15, 30]; // days
 
 function markWordKnown(word) {
   if (!word) return;
-  removeFromErrorPool(word);
+  noteErrorPoolCorrect(word);
   var reviews = Store.get('reviews', {});
   var key = word.toLowerCase();
   var now = Date.now();
@@ -8609,7 +8609,7 @@ function getQuickReviewList() {
   }
   var pool = Store.get('errorPool', []);
   pool.slice().sort(function(a, b) {
-    return (b.errorCount || 0) - (a.errorCount || 0) || (b.lastError || 0) - (a.lastError || 0);
+    return (b.errorCount || 0) - (a.errorCount || 0) || (a.streak || 0) - (b.streak || 0) || (b.lastError || 0) - (a.lastError || 0);
   }).forEach(add);
   getReviewWordList().forEach(add);
   Store.get('notebook', []).forEach(add);
@@ -8642,11 +8642,12 @@ function addToErrorPool(word, translation, day) {
     if (pool[i] && pool[i].word && pool[i].word.toLowerCase() === key) {
       pool[i].errorCount = (pool[i].errorCount || 1) + 1;
       pool[i].lastError = Date.now();
+      pool[i].streak = 0; // V61: 答错重置连续答对计数
       Store.set("errorPool", pool);
       return;
     }
   }
-  pool.push({ word: word, translation: translation || "", day: day || (curDay ? curDay.day : 0), errorCount: 1, addedAt: Date.now(), lastError: Date.now() });
+  pool.push({ word: word, translation: translation || "", day: day || (curDay ? curDay.day : 0), errorCount: 1, addedAt: Date.now(), lastError: Date.now(), streak: 0 });
   Store.set("errorPool", pool);
 }
 
@@ -8656,6 +8657,25 @@ function removeFromErrorPool(word) {
   var key = word.toLowerCase();
   var filtered = pool.filter(function(p) { return !(p && p.word && p.word.toLowerCase() === key); });
   Store.set("errorPool", filtered);
+}
+
+// V61: 错词需连续答对 2 次才移出错题池；答错会重置 streak（见 addToErrorPool）
+function noteErrorPoolCorrect(word) {
+  if (!word) return;
+  var pool = Store.get("errorPool", []);
+  var key = word.toLowerCase();
+  var changed = false;
+  for (var i = 0; i < pool.length; i++) {
+    var p = pool[i];
+    if (p && p.word && p.word.toLowerCase() === key) {
+      p.streak = (p.streak || 0) + 1;
+      p.lastCorrect = Date.now();
+      changed = true;
+      if (p.streak >= 2) pool.splice(i, 1);
+      break;
+    }
+  }
+  if (changed) Store.set("errorPool", pool);
 }
 
 function getErrorPoolWords() {
@@ -8881,7 +8901,8 @@ function renderNotebook() {
 var _epy = getPinyin(p.word || '');
       html += '<div class="nbw-info"><div class="nbw-en">' + esc(p.word || '') + '</div>' + (_epy ? '<div style="font-size:10px;color:var(--cyan2);font-weight:600">谐音: ' + esc(_epy) + '</div>' : '');
       html += '<div class="nbw-cn">' + esc(p.translation || '') + '</div></div>';
-      html += '<div style="font-size:11px;color:var(--org);font-weight:700">×' + (p.errorCount||1) + '</div>';
+      var _st = p.streak || 0;
+      html += '<div style="font-size:11px;color:var(--org);font-weight:700;text-align:right">×' + (p.errorCount||1) + '<div style="font-size:10px;color:var(--t3);font-weight:500;white-space:nowrap">再对' + Math.max(1, 2 - _st) + '次移出</div></div>';
       html += '<div class="nbw-btn" onclick="speakErrorWord(this)" data-word="' + escAttr(p.word||'') + '"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/></svg></div>';
       html += '</div>';
     });
@@ -9337,7 +9358,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V60</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V61</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9513,7 +9534,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=60').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=61').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
