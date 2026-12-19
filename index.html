@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v56">
+<meta name="version" content="te_v57">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2288,7 +2288,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v56</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v57</div>
         </div>
       </div>
     </div>
@@ -2472,6 +2472,25 @@ var DIALOG_CN_FIX = {"Hi, I'd like a ticket to Manchester, please.":"你好，�
       var hit = DIALOG_CN_FIX[en];
       if (hit) l.textCn = hit;
     });
+  });
+})();
+
+// V57: 课文中文补全表 —— 仅在 cn 缺失时按英文原文填充
+var ESSAY_CN_FIX = {"The waiter handed me a menu and asked what I wanted to drink.":"服务员递给我菜单，问我想喝点什么。","I ordered a salad as my starter and steak as the main course.":"我点了沙拉作为前菜，牛排作为主菜。","The food was delicious but a little spicy.":"食物很美味，但有点辣。","I asked for another glass of water.":"我又要了一杯水。","For dessert I had chocolate cake.":"甜点我吃了巧克力蛋糕。","It was the best part of the meal.":"那是这顿饭最棒的部分。","When I finished I asked for the bill.":"吃完后我要求结账。","The total was thirty dollars.":"总共是三十美元。","I left a five-dollar tip on the table.":"我在桌上留了五美元小费。","The waiter smiled and said thank you.":"服务员微笑着说了声谢谢。","I walked back to the hotel feeling happy and full.":"我走回酒店，心满意足。","I asked for a table for two by the window.":"我要了一张靠窗的两人桌。","The host greeted us and led us to our table.":"迎宾员迎接我们，把我们带到座位。","The waiter handed us the menu and the wine list.":"服务员递给我们菜单和酒单。","I ordered the chef's special, which was grilled salmon.":"我点了主厨特荐，是烤三文鱼。","My friend ordered a steak, cooked medium.":"我朋友点了牛排，五分熟。","He also asked for an iced soft drink.":"他还要了一杯冰镇软饮。","The flavor of the salmon was absolutely amazing.":"三文鱼的味道非常棒。","When we finished, I asked for the bill.":"吃完后，我要求结账。","The service charge was already included.":"服务费已经包含在内了。","I asked for a receipt and left a small tip.":"我要了发票，还留了一点小费。","The chef even came out from the kitchen to ask if we enjoyed the meal.":"主厨甚至从厨房出来，问我们是否吃得满意。","We walked home feeling happy and satisfied.":"我们走回家，开心又满足。","The barista asked what I would like to order.":"咖啡师问我想点些什么。","I asked for a medium latte and a sandwich to go.":"我要了一杯中杯拿铁和一个外带三明治。","She asked if I wanted sugar or cream in my latte.":"她问我的拿铁要不要加糖或奶油。","I said just one sugar, no cream.":"我说只要一块糖，不要奶油。","I also picked a pastry from the snack shelf.":"我还从零食架上挑了一个糕点。","The espresso smelled amazing and the cappuccino art was beautiful.":"浓缩咖啡闻起来很香，卡布奇诺的拉花很漂亮。","She told me they serve cocktails and beer after five.":"她告诉我他们五点后供应鸡尾酒和啤酒。","The juice bar across the street had fresh orange juice.":"街对面的果汁吧有新鲜的橙汁。","I took my coffee and food and walked to the park.":"我拿着咖啡和食物，走到了公园。","Next time I will try a cocktail in the evening.":"下次我想在晚上尝尝鸡尾酒。","Coffee shops are my favorite places when I travel.":"旅行时，咖啡店是我最喜欢的地方。"};
+(function(){
+  DATA.forEach(function(d){
+    if (d.essay && Array.isArray(d.essay.sentences)) {
+      d.essay.sentences.forEach(function(s){
+        if (!s) return;
+        if (String(s.cn || "").trim()) return;
+        var en = String(s.en || "").trim();
+        if (en && ESSAY_CN_FIX[en]) s.cn = ESSAY_CN_FIX[en];
+      });
+    }
+    if (d.essayEn && !String(d.essayCn || "").trim()) {
+      var k = String(d.essayEn).trim();
+      if (ESSAY_CN_FIX[k]) d.essayCn = ESSAY_CN_FIX[k];
+    }
   });
 })();
 
@@ -9135,7 +9154,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V56</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V57</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9311,7 +9330,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=56').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=57').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
