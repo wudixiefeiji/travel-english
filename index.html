@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v59">
+<meta name="version" content="te_v60">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2091,6 +2091,7 @@ body{color:var(--t1)}
             <div id="dg-bar" style="height:100%;width:0%;background:var(--gd);transition:width .3s"></div>
           </div>
           <div id="dg-adapt" style="display:none;margin-top:8px;font-size:11px;color:var(--org);cursor:pointer;font-weight:600" onclick="applyAdaptiveGoal()"></div>
+          <div id="weak-box" style="display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(249,115,22,.08);border:1px solid rgba(249,115,22,.25);font-size:12px;color:var(--t1)"></div>
         </div>
 
         <div class="today-tasks" id="today-tasks">
@@ -2289,7 +2290,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v59</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v60</div>
         </div>
       </div>
     </div>
@@ -4072,10 +4073,11 @@ function renderDailyGoal() {
       adapt.style.display = 'none';
     }
   }
+  try { renderWeakness(); } catch (e) {}
 }
 
 // ===== V59: 自适应难度（本地答题正确率） =====
-function recordAnswer(ok) {
+function recordAnswer(ok, cat) {
   try {
     var d = new Date();
     var dk = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
@@ -4086,6 +4088,12 @@ function recordAnswer(ok) {
     if (!rec) { rec = { d: dk, a: 0, c: 0 }; arr.push(rec); }
     rec.a = (rec.a || 0) + 1;
     if (ok) rec.c = (rec.c || 0) + 1;
+    // 按分类累计，用于薄弱项诊断
+    var ck = cat || (curDay && curDay.category) || (curCategory || '') || 'general';
+    if (!rec.cats) rec.cats = {};
+    var cc = rec.cats[ck] || (rec.cats[ck] = { a: 0, c: 0 });
+    cc.a = (cc.a || 0) + 1;
+    if (ok) cc.c = (cc.c || 0) + 1;
     arr.sort(function(x, y) { return String(x.d) < String(y.d) ? 1 : -1; });
     if (arr.length > 30) arr = arr.slice(0, 30);
     // 静默写入：不触发云同步，避免练习过程中频繁上传
@@ -4128,6 +4136,61 @@ function applyAdaptiveGoal() {
   Store.set('dailyGoal', sug.goal);
   try { renderDailyGoal(); } catch (e) {}
   showToast('已把每日目标调整为 ' + sug.goal + ' 词');
+}
+
+// ===== V60: 分类薄弱诊断 =====
+function getCategoryWeakness() {
+  var arr = Store.get('skillStats', []);
+  if (!Array.isArray(arr)) return [];
+  var agg = {};
+  arr.forEach(function(r) {
+    if (!r || !r.cats) return;
+    Object.keys(r.cats).forEach(function(k) {
+      var v = r.cats[k];
+      if (!v) return;
+      var a = agg[k] || (agg[k] = { a: 0, c: 0 });
+      a.a += (v.a || 0); a.c += (v.c || 0);
+    });
+  });
+  var out = [];
+  Object.keys(agg).forEach(function(k) {
+    if (agg[k].a >= 10) out.push({ cat: k, acc: Math.round(agg[k].c / agg[k].a * 100), total: agg[k].a });
+  });
+  out.sort(function(a, b) { return a.acc - b.acc; });
+  return out;
+}
+
+function renderWeakness() {
+  var box = document.getElementById('weak-box');
+  if (!box) return;
+  var list = [];
+  try { list = getCategoryWeakness(); } catch (e) {}
+  if (!list.length || list[0].acc >= 70) { box.style.display = 'none'; return; }
+  var w = list[0];
+  var name = w.cat;
+  try {
+    for (var i = 0; i < CATEGORIES.length; i++) { if (CATEGORIES[i].id === w.cat) { name = CATEGORIES[i].name; break; } }
+  } catch (e) {}
+  box.style.display = 'block';
+  box.innerHTML = '⚠️ 薄弱项：<b>' + esc(name) + '</b>（正确率 ' + w.acc + '% / ' + w.total + ' 题）'
+    + '<span style="color:var(--cyan2);font-weight:700;cursor:pointer;margin-left:6px" onclick="startWeakPractice(\'' + w.cat + '\')">针对练习 →</span>';
+}
+
+function startWeakPractice(cat) {
+  var days = DATA.filter(function(d) { return d && (d.category || 'travel') === cat; });
+  if (!days.length) { showToast('暂无该分类内容'); return; }
+  var pool = Store.get('errorPool', []);
+  var counts = {};
+  pool.forEach(function(p) { if (p && p.day) counts[p.day] = (counts[p.day] || 0) + 1; });
+  var best = days[0], bestN = -1;
+  days.forEach(function(d) { var n = counts[d.day] || 0; if (n > bestN) { bestN = n; best = d; } });
+  curDay = best; curCategory = cat;
+  curWords = (best.newWords || []).concat(best.reviewWords || []);
+  if (!curWords.length) { showToast('该天没有可练习的单词'); return; }
+  wIdx = 0; quizState = null; buildState = null; dictResults = null; wMode = 'quiz';
+  showPage('pg-words');
+  document.getElementById('w-title').textContent = '针对练习 · Day ' + best.day;
+  renderWords();
 }
 
 // ===== V55: 听音辨词 =====
@@ -4489,11 +4552,13 @@ function checkDict() {
     inp.classList.add('correct');
     document.getElementById('dict-hint').innerHTML = '<span style="color:#4F6B4B;font-weight:700">✓ 正确！</span>';
     dictResults[wIdx] = true;
+    recordAnswer(true);
     markWordKnown(w.word);
     markWordLearned(w.word, 'dict');
   } else {
     inp.classList.add('wrong');
     dictResults[wIdx] = false;
+    recordAnswer(false);
     var hint = document.getElementById('dict-hint');
     if (hint.textContent === '') hint.innerHTML = '再试试，注意拼写';
     addToNotebook(w.word, w.translation, curDay ? curDay.day : 0);
@@ -9272,7 +9337,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V59</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V60</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9448,7 +9513,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=59').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=60').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
