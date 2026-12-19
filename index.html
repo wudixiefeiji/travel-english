@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v53">
+<meta name="version" content="te_v54">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2266,7 +2266,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v53</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v54</div>
         </div>
       </div>
     </div>
@@ -2401,6 +2401,40 @@ DATA.forEach(function(d) {
     });
   }
 });
+
+// V54: 内容补全 —— 用全量词库回填缺失的译文/例句，并修正个别缺失译文，避免卡片释义与选项空白
+(function(){
+  var REVIEW_TRANS_FIX = {
+    'croissant':'可颂','bagel':'百吉饼','muffin':'玛芬','diarrhea':'腹泻','nausea':'恶心',
+    'dosage':'剂量','injection':'注射','discharge':'出院/分泌物','t-shirt':'T恤','jeans':'牛仔裤',
+    'skirt':'裙子','sweater':'毛衣','sneakers':'运动鞋','boots':'靴子','coin':'硬币',
+    'mobile data':'移动数据','website':'网站','printer':'打印机','photocopy':'复印','registered mail':'挂号信',
+    'tracking number':'快递单号','parcel':'包裹','courier':'快递员','fax':'传真','voice mail':'语音留言'
+  };
+  var bank = {};
+  function bankPut(w){
+    var k = String((w && w.word) || '').trim().toLowerCase();
+    if(!k) return;
+    var b = bank[k] || (bank[k] = { translation:'', exampleEn:'', exampleCn:'' });
+    ['translation','exampleEn','exampleCn'].forEach(function(f){
+      if(!b[f] && String(w[f]||'').trim()) b[f] = String(w[f]).trim();
+    });
+  }
+  DATA.forEach(function(d){ (d.newWords||[]).forEach(bankPut); (d.reviewWords||[]).forEach(bankPut); });
+  DATA.forEach(function(d){
+    (d.newWords||[]).concat(d.reviewWords||[]).forEach(function(w){
+      if(!w) return;
+      var k = String(w.word||'').trim().toLowerCase();
+      var b = bank[k];
+      if(!String(w.translation||'').trim()){
+        if(b && b.translation) w.translation = b.translation;
+        else if(REVIEW_TRANS_FIX[k]) w.translation = REVIEW_TRANS_FIX[k];
+      }
+      if(!String(w.exampleEn||'').trim() && b && b.exampleEn) w.exampleEn = b.exampleEn;
+      if(!String(w.exampleCn||'').trim() && b && b.exampleCn) w.exampleCn = b.exampleCn;
+    });
+  });
+})();
 
 // Update category descriptions with actual counts
 CATEGORIES[1].desc = 'Daily Communication · ' + DAILY_DATA.length + '天日常沟通';
@@ -2665,6 +2699,7 @@ function syncNow(mode) {
     }
   }).then(function() {
     var meta = getSyncMeta(); meta.lastSync = Date.now(); meta.lastError = ''; setSyncMeta(meta);
+    window.__syncRetryCount = 0;
     showToast('同步完成'); refreshSyncUI();
   }).catch(function(e) {
     var meta = getSyncMeta(); meta.lastError = String(e && e.message || e); setSyncMeta(meta);
@@ -2681,6 +2716,8 @@ function syncNow(mode) {
           syncNow('auto');
         }
       }, delay);
+    } else {
+      showToast('同步失败：' + (e && e.message || e));
     }
   }).then(function() {
     syncBusy = false; renderSyncSettings();
@@ -8842,7 +8879,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V53</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V54</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9018,7 +9055,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=53').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=54').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
