@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v62">
+<meta name="version" content="te_v63">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2100,6 +2100,7 @@ body{color:var(--t1)}
             <button class="btn primary sm" onclick="startDailyPlan()">一键开始</button>
           </div>
           <div id="daily-plan-detail" style="margin-top:6px;font-size:12px;color:var(--t2)"></div>
+          <div style="margin-top:8px;font-size:12px;color:var(--cyan2);cursor:pointer;font-weight:600" onclick="startTodaySpeaking()">今日口语：短句跟读 →</div>
         </div>
 
         <div class="today-tasks" id="today-tasks">
@@ -2281,6 +2282,15 @@ body{color:var(--t1)}
       </div>
 
       <div class="settings-group">
+        <div class="settings-group-title">学习难度</div>
+        <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
+          <div class="settings-label">新手模式</div>
+          <button class="btn sec sm" id="beginner-btn" onclick="toggleBeginner()">新手模式：开</button>
+        </div>
+        <div class="settings-desc">每天 10 词目标、新词少量、慢速朗读、听写自动给提示、对话先练短句。目标是能开口旅行交流。</div>
+      </div>
+
+      <div class="settings-group">
         <div class="settings-group-title">云端同步</div>
         <div id="sync-settings-box"></div>
       </div>
@@ -2298,7 +2308,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v62</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v63</div>
         </div>
       </div>
     </div>
@@ -3172,6 +3182,7 @@ function showPage(id) {
   const page = document.getElementById(id);
   if (page) { page.classList.add('active'); page.scrollTop = 0; }
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (id === 'pg-settings') { try { updateBeginnerUI(); } catch (e) {} }
 }
 
 var savedHomeScroll = 0;
@@ -3456,6 +3467,7 @@ function togglePhase(btn) {
 
 // ===== HOME =====
 function renderHome() {
+  try { applyBeginnerDefaults(); } catch (e) {}
   var done = Store.get('done', {});
   var allDoneCount = Object.keys(done).filter(function(k){ return done[k]; }).length;
   var allTotal = DATA.length;
@@ -4038,7 +4050,49 @@ function renderCoreProgress() {
 }
 
 // ===== V55: 每日目标 =====
-function getDailyGoal() { var g = Number(Store.get('dailyGoal', 0)); return g > 0 ? g : 20; }
+function getDailyGoal() { var g = Number(Store.get('dailyGoal', 0)); return g > 0 ? g : (isBeginner() ? 10 : 20); }
+
+// ===== V63: 新手模式（口语旅行优先、低门槛） =====
+function isBeginner() { return Store.get('beginner', true) !== false; }
+
+function applyBeginnerDefaults() {
+  if (!isBeginner()) return;
+  if (Store.get('beginnerInit', false)) return;
+  Store.set('beginnerInit', true);
+  var g = Number(Store.get('dailyGoal', 0));
+  if (!g || g > 10) Store.set('dailyGoal', 10);
+  var pref = Store.get('ttsSettings', null) || {};
+  if (!pref.rate || pref.rate >= 0.9) { pref.rate = 0.8; Store.set('ttsSettings', pref); }
+}
+
+function toggleBeginner() {
+  var v = !isBeginner();
+  Store.set('beginner', v);
+  if (v) { Store.set('beginnerInit', false); applyBeginnerDefaults(); }
+  updateBeginnerUI();
+  try { renderDailyGoal(); } catch (e) {}
+  try { renderDailyPlan(); } catch (e) {}
+  showToast(v ? '已开启新手模式：每天少量新词、慢速朗读、对话先短句' : '已关闭新手模式');
+}
+
+function updateBeginnerUI() {
+  var b = document.getElementById('beginner-btn');
+  if (b) b.textContent = isBeginner() ? '新手模式：开' : '新手模式：关';
+}
+
+function startTodaySpeaking() {
+  var t = null;
+  try { t = getActiveDay(); } catch (e) {}
+  if (!t) { showToast('暂无口语内容'); return; }
+  curDay = t; curCategory = t.category || 'travel';
+  window.__dlgShowAll = false;
+  openDlg();
+}
+
+function toggleDlgShort() {
+  window.__dlgShowAll = !window.__dlgShowAll;
+  openDlg();
+}
 function setDailyGoal(v) { Store.set('dailyGoal', v); renderDailyGoal(); }
 function cycleDailyGoal() {
   var g = getDailyGoal();
@@ -4209,6 +4263,7 @@ function getDailyPlan() {
   var goal = getDailyGoal();
   var todayN = getTodayLearnedCount();
   var remain = Math.max(0, goal - todayN);
+  if (isBeginner()) remain = Math.min(remain, 5); // 新手每天最多 5 个新词，复习优先
   var newList = [];
   if (target && remain > 0) {
     (target.newWords || []).forEach(function(w) {
@@ -4553,6 +4608,11 @@ function renderDict() {
   html += '<div class="btn-row"><button class="btn sec" onclick="checkDict()">检查</button><button class="btn primary" onclick="dictNext()">下一个</button></div>';
   html += '<div style="text-align:center;margin-top:12px"><button class="btn sec sm" onclick="showDictAnswer()">显示答案</button></div>';
   c.innerHTML = html;
+  if (isBeginner()) {
+    ['dict-hint-display', 'dict-length-display', 'dict-trans-display'].forEach(function(id) {
+      var e = document.getElementById(id); if (e) e.style.display = 'block';
+    });
+  }
   var inp = document.getElementById('dict-in');
   if (inp) {
     inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') checkDict(); });
@@ -4792,6 +4852,7 @@ function renderBuild() {
   buildState.currentSentence = s.en.replace(/[^a-zA-Z\s']/g, "").trim().toLowerCase();
   buildState.currentCn = s.cn || "";
   buildState.answerWords = [];
+  if (isBeginner()) { try { sbHint(); } catch (e) {} }
 }
 
 function sbAddWord(chip) {
@@ -4964,7 +5025,11 @@ function answerQuiz(el, picked, correct) {
 function openDlg() {
   showPage('pg-dlg');
   const d = curDay;
-  const dlg = d.dialog || [];
+  var dlg = d.dialog || d.dialogue || [];
+  if (isBeginner() && !window.__dlgShowAll) {
+    var shortLines = dlg.filter(function(l) { return l && l.textEn && l.textEn.trim().split(/\s+/).length <= 8; });
+    if (shortLines.length >= 3 && shortLines.length < dlg.length) dlg = shortLines;
+  }
   if (!dlg.length) { document.getElementById('d-content').innerHTML = '<div class="empty-state">暂无对话内容</div>'; return; }
   let html = '';
   if (dlg[0] && dlg[0].scene) {
@@ -4983,6 +5048,9 @@ function openDlg() {
   html += '<div style="margin-top:16px"><button class="btn cyan" onclick="speakDlg()">朗读全部对话</button>';
   html += '<div class="btn-row"><button class="btn sec" onclick="speakRole()">朗读我的台词</button></div></div>';
   html += '<div class="btn-row" style="margin-top:12px"><button class="btn primary" onclick="finishPractice()">完成返回</button></div>';
+  if (isBeginner()) {
+    html += '<div style="text-align:center;margin-top:10px"><button class="btn sec sm" onclick="toggleDlgShort()">' + (window.__dlgShowAll ? '只看短句（新手推荐）' : '显示全部句子') + '</button></div>';
+  }
   document.getElementById('d-content').innerHTML = html;
 }
 
@@ -6484,7 +6552,7 @@ var TTS = (function() {
     return usClean[0] || us[0] || listClean[0] || list[0] || null;
   }
   function savedPref() {
-    var s = Store.get('ttsSettings', { rate: 0.95, voice: '', voiceURI: '' });
+    var s = Store.get('ttsSettings', { rate: (isBeginner() ? 0.8 : 0.95), voice: '', voiceURI: '' });
     if (!s) s = { rate: 0.95, voice: '', voiceURI: '' };
     return s;
   }
@@ -9430,7 +9498,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V62</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V63</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9606,7 +9674,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=62').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=63').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
