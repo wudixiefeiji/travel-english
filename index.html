@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v8">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v8">
 <link rel="manifest" href="manifest.json">
-<meta name="version" content="te_v63">
+<meta name="version" content="te_v64">
 <title>谢飞机</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="preload" as="style" onload="this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
@@ -2094,6 +2094,8 @@ body{color:var(--t1)}
           <div id="weak-box" style="display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(249,115,22,.08);border:1px solid rgba(249,115,22,.25);font-size:12px;color:var(--t1)"></div>
         </div>
 
+        <div id="starter-card" style="display:none;margin:12px 0;padding:14px 16px;border-radius:var(--r);background:linear-gradient(135deg,rgba(34,211,238,.10),rgba(124,92,252,.10));border:1px solid rgba(34,211,238,.28)"></div>
+
         <div id="daily-plan" style="display:none;margin:12px 0;padding:14px 16px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--line)">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <div style="font-weight:800;font-size:14px">今日学习清单</div>
@@ -2288,6 +2290,10 @@ body{color:var(--t1)}
           <button class="btn sec sm" id="beginner-btn" onclick="toggleBeginner()">新手模式：开</button>
         </div>
         <div class="settings-desc">每天 10 词目标、新词少量、慢速朗读、听写自动给提示、对话先练短句。目标是能开口旅行交流。</div>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn sec" onclick="resetLearningData()">重置全部学习记录</button>
+        </div>
+        <div class="settings-desc" style="margin-top:6px">清空进度、生词本、错题与统计，重新从入门第 1 课开始（会先自动备份）。</div>
       </div>
 
       <div class="settings-group">
@@ -2308,7 +2314,7 @@ body{color:var(--t1)}
         <div class="settings-group-title">关于</div>
         <div class="settings-row">
           <div class="settings-label">版本</div>
-          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v63</div>
+          <div class="settings-value" onclick="voiceDebugTap()" style="-webkit-user-select:none;user-select:none">te_v64</div>
         </div>
       </div>
     </div>
@@ -2355,7 +2361,185 @@ var curCategory = null; // null = show category list, 'travel'/'daily' = show da
 // Add default category to existing DATA entries
 DATA.forEach(function(d){ if(d && !d.category) d.category = 'travel'; });
 
+// ===== V64: 零基础入门 A0（正式课程前的第 0 阶段） =====
+var STARTER_DATA = [
+  { day: 1, category: 'starter', dayTitle: '开口第一句：问候与礼貌', daySubtitle: 'Hello & Thank you', phase: '入门 A0 · 第1课',
+    newWords: [
+      { word: 'hello', translation: '你好', exampleEn: 'Hello! How are you?', exampleCn: '你好！你好吗？' },
+      { word: 'hi', translation: '嗨（更随意）', exampleEn: 'Hi! I am Li.', exampleCn: '嗨！我是小李。' },
+      { word: 'thank you', translation: '谢谢', exampleEn: 'Thank you very much.', exampleCn: '非常感谢。' },
+      { word: 'sorry', translation: '对不起', exampleEn: 'Sorry, I am late.', exampleCn: '对不起，我迟到了。' },
+      { word: 'please', translation: '请', exampleEn: 'Water, please.', exampleCn: '请给我水。' },
+      { word: 'excuse me', translation: '打扰一下（问路/叫人）', exampleEn: 'Excuse me, where is the toilet?', exampleCn: '打扰一下，厕所在哪里？' },
+      { word: 'yes', translation: '是 / 好', exampleEn: 'Yes, please.', exampleCn: '好的，麻烦了。' },
+      { word: 'goodbye', translation: '再见', exampleEn: 'Goodbye! See you.', exampleCn: '再见！回头见。' }
+    ],
+    reviewWords: [],
+    dialog: [
+      { role: 'A', textEn: 'Hello!', textCn: '你好！' },
+      { role: 'YOU', textEn: 'Hello! Thank you.', textCn: '你好！谢谢。' },
+      { role: 'A', textEn: 'Sorry?', textCn: '不好意思？' },
+      { role: 'YOU', textEn: 'Excuse me. Goodbye!', textCn: '打扰一下。再见！' }
+    ] },
+  { day: 2, category: 'starter', dayTitle: '我是谁：最基本表达', daySubtitle: 'I am / I do not know', phase: '入门 A0 · 第2课',
+    newWords: [
+      { word: 'I', translation: '我', exampleEn: 'I am Li.', exampleCn: '我是小李。' },
+      { word: 'you', translation: '你', exampleEn: 'You are kind.', exampleCn: '你人很好。' },
+      { word: 'my name is', translation: '我叫……', exampleEn: 'My name is Li.', exampleCn: '我叫小李。' },
+      { word: 'this', translation: '这个', exampleEn: 'This is my bag.', exampleCn: '这是我的包。' },
+      { word: 'that', translation: '那个', exampleEn: 'That is a hotel.', exampleCn: '那是一家酒店。' },
+      { word: 'I do not know', translation: '我不知道', exampleEn: 'Sorry, I do not know.', exampleCn: '对不起，我不知道。' },
+      { word: 'I do not understand', translation: '我听不懂', exampleEn: 'Sorry, I do not understand.', exampleCn: '对不起，我听不懂。' },
+      { word: 'wait', translation: '等一下', exampleEn: 'Please wait a moment.', exampleCn: '请等一下。' }
+    ],
+    reviewWords: [],
+    dialog: [
+      { role: 'A', textEn: 'What is your name?', textCn: '你叫什么名字？' },
+      { role: 'YOU', textEn: 'My name is Li.', textCn: '我叫小李。' },
+      { role: 'A', textEn: 'Sorry, I do not understand.', textCn: '对不起，我听不懂。' },
+      { role: 'YOU', textEn: 'Wait. This is my bag.', textCn: '等一下。这是我的包。' }
+    ] },
+  { day: 3, category: 'starter', dayTitle: '数字与钱：买东西', daySubtitle: 'Numbers & Money', phase: '入门 A0 · 第3课',
+    newWords: [
+      { word: 'how much', translation: '多少钱', exampleEn: 'How much is it?', exampleCn: '这个多少钱？' },
+      { word: 'money', translation: '钱', exampleEn: 'I have no money.', exampleCn: '我没有钱。' },
+      { word: 'one', translation: '一 / 一个', exampleEn: 'One water, please.', exampleCn: '请给我一瓶水。' },
+      { word: 'two', translation: '二 / 两个', exampleEn: 'Two tickets, please.', exampleCn: '请给我两张票。' },
+      { word: 'three', translation: '三 / 三个', exampleEn: 'Three days.', exampleCn: '三天。' },
+      { word: 'cheap', translation: '便宜的', exampleEn: 'This is cheap.', exampleCn: '这个很便宜。' },
+      { word: 'expensive', translation: '贵的', exampleEn: 'Too expensive.', exampleCn: '太贵了。' },
+      { word: 'change', translation: '零钱 / 找零', exampleEn: 'Here is your change.', exampleCn: '这是您的找零。' }
+    ],
+    reviewWords: [],
+    dialog: [
+      { role: 'A', textEn: 'How much is it?', textCn: '这个多少钱？' },
+      { role: 'YOU', textEn: 'Ten dollars.', textCn: '十美元。' },
+      { role: 'A', textEn: 'Too expensive.', textCn: '太贵了。' },
+      { role: 'YOU', textEn: 'This is cheap. Two, please.', textCn: '这个便宜。请来两个。' }
+    ] },
+  { day: 4, category: 'starter', dayTitle: '最救命的三件事：吃喝与厕所', daySubtitle: 'Water, Food & Toilet', phase: '入门 A0 · 第4课',
+    newWords: [
+      { word: 'water', translation: '水', exampleEn: 'Water, please.', exampleCn: '请给我水。' },
+      { word: 'food', translation: '食物', exampleEn: 'The food is good.', exampleCn: '这食物不错。' },
+      { word: 'eat', translation: '吃', exampleEn: 'I want to eat.', exampleCn: '我想吃饭。' },
+      { word: 'drink', translation: '喝 / 饮料', exampleEn: 'I want a drink.', exampleCn: '我想喝点东西。' },
+      { word: 'toilet', translation: '厕所', exampleEn: 'Where is the toilet?', exampleCn: '厕所在哪里？' },
+      { word: 'where', translation: '在哪里', exampleEn: 'Where is the hotel?', exampleCn: '酒店在哪里？' },
+      { word: 'here', translation: '这里', exampleEn: 'Here you are.', exampleCn: '给您。' },
+      { word: 'hungry', translation: '饿的', exampleEn: 'I am hungry.', exampleCn: '我饿了。' }
+    ],
+    reviewWords: [],
+    dialog: [
+      { role: 'YOU', textEn: 'Excuse me, where is the toilet?', textCn: '打扰一下，厕所在哪里？' },
+      { role: 'A', textEn: 'It is here.', textCn: '在这里。' },
+      { role: 'YOU', textEn: 'I am hungry. Food, please.', textCn: '我饿了。请给我食物。' },
+      { role: 'A', textEn: 'Water too?', textCn: '也要水吗？' },
+      { role: 'YOU', textEn: 'Yes, please. Thank you.', textCn: '好的，麻烦了。谢谢。' }
+    ] },
+  { day: 5, category: 'starter', dayTitle: '出行与住宿：我在哪', daySubtitle: 'Getting Around', phase: '入门 A0 · 第5课',
+    newWords: [
+      { word: 'hotel', translation: '酒店', exampleEn: 'Where is my hotel?', exampleCn: '我的酒店在哪里？' },
+      { word: 'airport', translation: '机场', exampleEn: 'The airport is far.', exampleCn: '机场很远。' },
+      { word: 'taxi', translation: '出租车', exampleEn: 'I need a taxi.', exampleCn: '我需要一辆出租车。' },
+      { word: 'bus', translation: '公交车', exampleEn: 'The bus is here.', exampleCn: '公交车来了。' },
+      { word: 'ticket', translation: '票', exampleEn: 'One ticket, please.', exampleCn: '请给我一张票。' },
+      { word: 'help', translation: '帮助', exampleEn: 'Can you help me?', exampleCn: '你能帮我吗？' },
+      { word: 'left', translation: '左边', exampleEn: 'Turn left.', exampleCn: '左转。' },
+      { word: 'right', translation: '右边', exampleEn: 'Turn right.', exampleCn: '右转。' }
+    ],
+    reviewWords: [],
+    dialog: [
+      { role: 'YOU', textEn: 'Can you help me?', textCn: '你能帮我吗？' },
+      { role: 'A', textEn: 'Yes. Where are you going?', textCn: '可以。你要去哪里？' },
+      { role: 'YOU', textEn: 'My hotel. I need a taxi.', textCn: '我的酒店。我需要出租车。' },
+      { role: 'A', textEn: 'Turn left. The bus is here.', textCn: '左转。公交车在这里。' }
+    ] },
+  { day: 6, category: 'starter', dayTitle: '生存句型：背下来就能用', daySubtitle: 'Survival Sentences', phase: '入门 A0 · 第6课',
+    newWords: [
+      { word: 'can you help me', translation: '你能帮我吗', exampleEn: 'Can you help me, please?', exampleCn: '你能帮我一下吗？' },
+      { word: 'how much is it', translation: '这个多少钱', exampleEn: 'How much is it?', exampleCn: '这个多少钱？' },
+      { word: 'where is the toilet', translation: '厕所在哪里', exampleEn: 'Where is the toilet?', exampleCn: '厕所在哪里？' },
+      { word: 'I want this', translation: '我要这个', exampleEn: 'I want this, please.', exampleCn: '我要这个，谢谢。' },
+      { word: 'do you speak Chinese', translation: '你会说中文吗', exampleEn: 'Do you speak Chinese?', exampleCn: '你会说中文吗？' },
+      { word: 'I am lost', translation: '我迷路了', exampleEn: 'I am lost. Can you help me?', exampleCn: '我迷路了。你能帮我吗？' },
+      { word: 'please speak slowly', translation: '请说慢一点', exampleEn: 'Please speak slowly.', exampleCn: '请说慢一点。' },
+      { word: 'thank you very much', translation: '非常感谢', exampleEn: 'Thank you very much!', exampleCn: '非常感谢！' }
+    ],
+    reviewWords: [],
+    dialog: [
+      { role: 'YOU', textEn: 'Excuse me, I am lost.', textCn: '打扰一下，我迷路了。' },
+      { role: 'A', textEn: 'Where are you going?', textCn: '你要去哪里？' },
+      { role: 'YOU', textEn: 'My hotel. Do you speak Chinese?', textCn: '我的酒店。你会说中文吗？' },
+      { role: 'A', textEn: 'Sorry, no.', textCn: '对不起，不会。' },
+      { role: 'YOU', textEn: 'Please speak slowly. Thank you very much!', textCn: '请说慢一点。非常感谢！' }
+    ] }
+];
+
+function getStarterProgress() {
+  var done = Store.get('done', {});
+  var n = 0, nextDay = null;
+  for (var i = 0; i < STARTER_DATA.length; i++) {
+    if (done['starter_' + STARTER_DATA[i].day]) n++;
+    else if (!nextDay) nextDay = STARTER_DATA[i];
+  }
+  return { total: STARTER_DATA.length, doneCount: n, nextDay: nextDay };
+}
+
+function startStarterDay(day) {
+  var d = null;
+  for (var i = 0; i < STARTER_DATA.length; i++) if (STARTER_DATA[i].day === day) { d = STARTER_DATA[i]; break; }
+  if (!d) { showToast('课程不存在'); return; }
+  curCategory = 'starter';
+  curDay = d;
+  curWords = (d.newWords || []).concat(d.reviewWords || []);
+  wIdx = 0; quizState = null; buildState = null; dictResults = null; wMode = 'card';
+  openDayDetail(day, 'starter');
+}
+
+function renderStarterCard() {
+  var box = document.getElementById('starter-card');
+  if (!box) return;
+  if (!isBeginner()) { box.style.display = 'none'; return; }
+  var sp = getStarterProgress();
+  var rw = STARTER_DATA.filter(function(d){ return d.reviewWords && d.reviewWords.length; }).length;
+  box.style.display = 'block';
+  if (!sp.nextDay) {
+    box.innerHTML = '<div style="font-weight:800;font-size:14px">零基础入门 A0 · 已完成 ✓</div>'
+      + '<div style="font-size:12px;color:var(--t2);margin-top:4px">6 课生存英语已学完，可以进入正式课程了。</div>'
+      + '<div style="margin-top:10px"><button class="btn primary sm" onclick="continueLearning()">进入正式课程 →</button></div>';
+    return;
+  }
+  box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center">'
+    + '<div style="font-weight:800;font-size:14px">零基础入门 A0 · 第 ' + sp.doneCount + '/' + sp.total + ' 课</div>'
+    + '<button class="btn primary sm" onclick="startStarterDay(' + sp.nextDay.day + ')">开始第 ' + sp.nextDay.day + ' 课</button></div>'
+    + '<div style="font-size:12px;color:var(--t2);margin-top:6px">下一课：' + esc(sp.nextDay.dayTitle) + '</div>'
+    + '<div style="font-size:11px;color:var(--t3);margin-top:4px">先学会这 48 个生存词句，能开口了再进正式课程。每天 1 课，约 10 分钟。</div>';
+}
+
+function resetLearningData() {
+  if (!window.confirm('将清空全部学习记录：已学单词、生词本、错题、复习排期、打卡与正确率统计。\n\n如已连接云端同步，云端也会被清空。\n\n会先自动下载一份备份文件。确定继续吗？')) return;
+  try { exportData(); } catch (e) {}
+  Store.set('done', {});
+  Store.set('lastPos', null);
+  Store.set('lastStudy', 0);
+  Store.set('studyLog', []);
+  Store.set('notebook', []);
+  Store.set('reviews', {});
+  Store.set('learned', {});
+  Store.set('errorPool', []);
+  Store.set('skillStats', []);
+  Store.set('goalDay', '');
+  Store.set('learnedMigrated', true);
+  Store.set('beginner', true);
+  Store.set('beginnerInit', false);
+  Store.set('dailyGoal', 10);
+  try { applyBeginnerDefaults(); } catch (e) {}
+  showToast('已重置，从入门第 1 课开始');
+  goHome();
+}
+
 function getCurData() {
+  if (curCategory === 'starter') return STARTER_DATA;
   if (curCategory) return DATA.filter(function(d){ return d && d.category === curCategory; });
   return DATA;
 }
@@ -3063,13 +3247,16 @@ function getLastPos() {
 }
 
 function findDayByDayCat(day, cat) {
+  if ((cat || '') === 'starter') {
+    for (var s = 0; s < STARTER_DATA.length; s++) if (STARTER_DATA[s].day === day) return STARTER_DATA[s];
+    return null;
+  }
   for (var i = 0; i < DATA.length; i++) {
     var d = DATA[i];
     if (d && d.day === day && (d.category || 'travel') === (cat || 'travel')) return d;
   }
   return null;
 }
-
 function openLearnedWord(word) {
   var info = findWordInData(word);
   if (!info) { showToast('未找到该单词'); return; }
@@ -3418,6 +3605,12 @@ function getContinueTarget() {
 }
 
 function getActiveDay() {
+  if (isBeginner()) {
+    try {
+      var sp = getStarterProgress();
+      if (sp.nextDay) return sp.nextDay;
+    } catch (e) {}
+  }
   var pos = getLastPos();
   if (pos) {
     var done = Store.get('done', {});
@@ -3485,6 +3678,7 @@ function renderHome() {
   try { renderCoreProgress(); } catch (e) {}
   try { renderDailyGoal(); } catch (e) {}
   try { renderDailyPlan(); } catch (e) {}
+  try { renderStarterCard(); } catch (e) {}
 
   // today's lesson drives the three activity rings
   var target = getActiveDay();
@@ -9498,7 +9692,7 @@ function openVoiceDebug() {
     return '<div><span style="color:#64748b">' + esc(l.t) + '</span> [' + esc(l.type) + '] ' + esc(l.msg) + '</div>';
   }).join('') : '<div>—</div>';
   panel.innerHTML =
-    '<div class="td-head"><span>语音诊断 V63</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
+    '<div class="td-head"><span>语音诊断 V64</span><button onclick="closeVoiceDebug()">关闭</button></div>' +
     '<div class="td-body">' +
       '<div><b>浏览器：</b>' + esc(navigator.userAgent) + '</div>' +
       '<div><b>支持 SpeechSynthesis：</b>' + (st.supported ? '是' : '否') + '</div>' +
@@ -9674,7 +9868,7 @@ if ('serviceWorker' in navigator) {
   var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloading = false;
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js?v=63').then(function(reg) {
+    navigator.serviceWorker.register('service-worker.js?v=64').then(function(reg) {
       reg.addEventListener('updatefound', function() {
         var nw = reg.installing;
         if (nw) {
